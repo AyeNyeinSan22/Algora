@@ -50,3 +50,12 @@ CREATE TABLE IF NOT EXISTS purchases (
   cost INTEGER NOT NULL,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Point Cap - This is to limit Points giving to quizzes to once per playthrough, and only if they get the right answer.
+
+CREATE TABLE IF NOT EXISTS quiz_awards (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, question_id)
+);
