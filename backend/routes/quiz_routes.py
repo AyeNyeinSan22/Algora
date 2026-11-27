@@ -11,6 +11,7 @@ bp = Blueprint('quiz', __name__)
 
 POINTS_PER_CORRECT = 10
 QUIZ_SIZE = 20  # questions per quiz, for both topic quizzes and the mixed quiz
+LEADERBOARD_SIZE = 10  # how many top players the leaderboard lists
 
 # Limits for quizzes students create themselves
 MAX_MY_QUIZZES = 20
@@ -213,6 +214,31 @@ def submit():
         'totalPoints': total_points,
         'pointsEnabled': earns_points,  # False for a student's own quiz: practice only
     })
+
+
+@bp.get('/api/quiz/leaderboard')
+@login_required
+def leaderboard():
+    """Top students by quiz points, plus the caller's own place.
+
+    Score = POINTS_PER_CORRECT for every different official question a student has answered correctly
+    (the quiz_awards rows). Canteen spending does not lower it, and replays cannot raise it.
+    Ties: equal scores share a rank (1, 2, 2, 4), listed by who reached the score first.
+    Only the username is shown. Admin accounts are left out.
+    """
+    rows = get_db().execute(
+        'SELECT u.id, u.username, COUNT(*) AS answered, MAX(a.created_at) AS reached_at '
+        'FROM quiz_awards a JOIN users u ON u.id = a.user_id '
+        "WHERE u.role = 'student' "
+        'GROUP BY u.id ORDER BY answered DESC, reached_at ASC, u.id ASC').fetchall()
+    board, rank, previous = [], 0, None
+    for position, r in enumerate(rows, start=1):
+        if r['answered'] != previous:  # a new, lower score starts a new rank
+            rank, previous = position, r['answered']
+        board.append({'rank': rank, 'userId': r['id'], 'username': r['username'],
+                      'score': r['answered'] * POINTS_PER_CORRECT})
+    me = next((e for e in board if e['userId'] == session['user_id']), None)
+    return ok({'top': board[:LEADERBOARD_SIZE], 'me': me})
 
 
 # ---------- Admin endpoints ----------

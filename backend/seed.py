@@ -3,7 +3,7 @@ import os
 from werkzeug.security import generate_password_hash
 from .app import create_app
 from .db import get_db
-from .question_bank import QUESTION_BANK
+from .routes.question_bank import QUESTION_BANK
 
 app = create_app()
 

@@ -1,4 +1,4 @@
-import type { ApiEnvelope, BuyResponse, Item, Lesson, Question, QuizQuestion, SubmitRequest, SubmitResponse, Topic, User, AdminQuestion } from './types';
+import type { ApiEnvelope, BuyResponse, Item, Lesson, QuizQuestion, SubmitRequest, SubmitResponse, Topic, User, AdminQuestion } from './types';
 
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number) { super(message); this.name = 'ApiError'; }
