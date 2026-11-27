@@ -1,9 +1,10 @@
 // Owner: Fhil
 // The quiz students play: pick a topic (or a mix of all topics), answer the questions, submit, and see the
 // results with explanations. The server grades the answers and adds the points, so the browser never knows
-// the correct answers until after submitting.
+// the correct answers until after submitting. Every screen is shown in the shared modal (./modal).
 import { ApiError, getMixedQuestions, getQuestions, getTopics, submitQuiz } from '../api';
 import type { QuizQuestion, SubmitRequest, SubmitResponse, Topic } from '../types';
+import { closeModal, showModal } from './modal';
 
 export type QuizOptions = {
   /** Called with the student's new points total after a quiz, so the points HUD can refresh. */
@@ -47,37 +48,32 @@ function messageOf(err: unknown): string {
 
 // ---------- The quiz ----------
 export function startQuiz(options: QuizOptions = {}): void {
-  if (document.getElementById('quiz-overlay')) return; // already open
+  // The modal has no "closed" callback, so every screen is a fresh element and "still open" means
+  // "that element is still in the page". Screens that finish loading check this before drawing, so a
+  // student who pressed Close while waiting does not get the quiz popping back up.
+  let current: HTMLElement | null = null;
 
-  const overlay = h('div', 'fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4');
-  overlay.id = 'quiz-overlay';
-  const panel = h('div', 'max-h-full w-full max-w-xl space-y-4 overflow-y-auto rounded-xl bg-white p-5 text-slate-900 shadow-xl');
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-modal', 'true');
-  panel.setAttribute('aria-label', 'Blackboard quiz');
-  overlay.append(panel);
-  document.body.append(overlay);
-
-  // While the quiz is open, keep key presses away from the game so the character doesn't walk around behind it.
-  const blockGameKeys = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') close();
-    event.stopPropagation();
-  };
-  window.addEventListener('keydown', blockGameKeys, true);
-
-  function close(): void {
-    window.removeEventListener('keydown', blockGameKeys, true);
-    overlay.remove();
+  /** Show a screen in the shared modal. Returns the screen's element, to check later with .isConnected. */
+  function render(title: string, ...nodes: Node[]): HTMLElement {
+    const screen = h('div', 'max-h-[60vh] space-y-4 overflow-y-auto pr-1', ...nodes);
+    current = screen;
+    showModal(title, screen);
+    return screen;
   }
 
-  const render = (...nodes: Node[]) => { panel.replaceChildren(...nodes); };
-  const titleRow = (title: string): HTMLElement =>
-    h('div', 'flex items-center justify-between gap-2',
-      h('h2', 'text-lg font-bold', title),
-      button('✕', close, BTN_QUIET));
+  // While the quiz is open, keep key presses away from the game so the character doesn't walk around behind it.
+  const guardKeys = (event: KeyboardEvent): void => {
+    if (!current?.isConnected) { // the quiz was closed: stop guarding and let this key through
+      window.removeEventListener('keydown', guardKeys, true);
+      return;
+    }
+    if (event.key === 'Escape') closeModal();
+    event.stopPropagation();
+  };
+
   const showError = (err: unknown, retry: () => void, retryLabel = 'Try again') =>
     render(
-      titleRow('Blackboard'),
+      'Blackboard',
       h('p', 'text-red-600', messageOf(err)),
       button(retryLabel, retry, BTN_PRIMARY),
       button('Back to topics', () => { void showTopics(); }),
@@ -85,9 +81,10 @@ export function startQuiz(options: QuizOptions = {}): void {
 
   // ----- Screen 1: topic list and Start Quiz -----
   async function showTopics(): Promise<void> {
-    render(titleRow('Blackboard'), h('p', 'text-slate-500', 'Loading topics…'));
+    const loading = render('Blackboard', h('p', 'text-slate-500', 'Loading topics…'));
     try {
       const topics = await getTopics();
+      if (!loading.isConnected) return;
       let selected: Source | null = null;
       const list = h('div', 'space-y-2');
       const start = button('Start Quiz', () => { if (selected) void begin(selected); }, BTN_PRIMARY);
@@ -111,7 +108,7 @@ export function startQuiz(options: QuizOptions = {}): void {
       });
 
       render(
-        titleRow('Blackboard'),
+        'Blackboard',
         h('p', 'text-sm text-slate-600',
           `Choose a topic, then press Start Quiz. A quiz has up to ${QUIZ_SIZE} questions. ` +
           `Each correct answer earns ${POINTS_PER_CORRECT} points, once per question. ` +
@@ -120,18 +117,19 @@ export function startQuiz(options: QuizOptions = {}): void {
         start,
       );
     } catch (err) {
-      showError(err, () => { void showTopics(); });
+      if (loading.isConnected) showError(err, () => { void showTopics(); });
     }
   }
 
   // ----- Load the questions -----
   async function begin(source: Source): Promise<void> {
-    render(titleRow('Blackboard'), h('p', 'text-slate-500', 'Getting your questions…'));
+    const loading = render('Blackboard', h('p', 'text-slate-500', 'Getting your questions…'));
     try {
       const questions = source.kind === 'mixed' ? await getMixedQuestions() : await getQuestions(source.topic.id);
+      if (!loading.isConnected) return;
       if (questions.length === 0) {
         render(
-          titleRow('Blackboard'),
+          'Blackboard',
           h('p', '', 'There are no questions in this topic yet. Try another topic.'),
           button('Back to topics', () => { void showTopics(); }, BTN_PRIMARY),
         );
@@ -140,7 +138,7 @@ export function startQuiz(options: QuizOptions = {}): void {
       const answers: Array<number | null> = questions.map(() => null);
       showQuestion(source, questions, answers, 0);
     } catch (err) {
-      showError(err, () => { void begin(source); });
+      if (loading.isConnected) showError(err, () => { void begin(source); });
     }
   }
 
@@ -168,7 +166,7 @@ export function startQuiz(options: QuizOptions = {}): void {
       : [];
 
     render(
-      titleRow('Blackboard'),
+      'Blackboard',
       h('div', 'h-2 w-full rounded bg-slate-200', progress),
       h('p', 'text-sm text-slate-600', `Question ${index + 1} of ${questions.length}`),
       ...(index === 0 ? short : []),
@@ -182,19 +180,20 @@ export function startQuiz(options: QuizOptions = {}): void {
 
   // ----- Submit: the server checks the answers and adds the points -----
   async function submit(source: Source, questions: QuizQuestion[], answers: Array<number | null>): Promise<void> {
-    render(titleRow('Blackboard'), h('p', 'text-slate-500', 'Checking your answers…'));
+    const loading = render('Blackboard', h('p', 'text-slate-500', 'Checking your answers…'));
     const body: SubmitRequest = {
       ...(source.kind === 'mixed' ? { mixed: true } : { topicId: source.topic.id }),
       answers: questions.map((q, i) => ({ questionId: q.id, answerIndex: answers[i] ?? 0 })),
     };
     try {
       const result = await submitQuiz(body);
+      // The points are already saved, so refresh the HUD even if the student closed the modal meanwhile.
       options.onPointsChange?.(result.totalPoints);
       window.dispatchEvent(new CustomEvent('points-changed', { detail: { points: result.totalPoints } }));
-      showResults(questions, answers, result);
+      if (loading.isConnected) showResults(questions, answers, result);
     } catch (err) {
       // Safe to retry: the server never pays a question twice.
-      showError(err, () => { void submit(source, questions, answers); }, 'Try submitting again');
+      if (loading.isConnected) showError(err, () => { void submit(source, questions, answers); }, 'Try submitting again');
     }
   }
 
@@ -222,16 +221,15 @@ export function startQuiz(options: QuizOptions = {}): void {
       : [];
 
     render(
-      titleRow('Results'),
+      'Results',
       h('p', 'text-3xl font-bold text-blue-700', `${result.correctCount} of ${result.totalQuestions} correct`),
       h('p', 'font-medium', pointsLine),
       ...repeatNote,
       h('div', 'space-y-2', ...review),
-      h('div', 'flex gap-2',
-        button('Try another topic', () => { void showTopics(); }, BTN_QUIET),
-        button('Back to classroom', close, BTN_PRIMARY)),
+      button('Try another topic', () => { void showTopics(); }, BTN_QUIET),
     );
   }
 
   void showTopics();
+  window.addEventListener('keydown', guardKeys, true);
 }
