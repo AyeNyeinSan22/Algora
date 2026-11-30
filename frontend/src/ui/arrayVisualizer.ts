@@ -319,11 +319,12 @@ export function arrayVisualizer(): HTMLElement {
     if (raw === '') { log('Append needs a value (max 3 characters).'); return; }
     if (model.isFull) { log('Append blocked: array is full. Grow first.'); return; }
     setBusy(true);
-    await dropIn(model.size, raw);
+    const at = model.size;
+    await dropIn(at, raw);
     const result = model.append(raw);
     if (result.ok) {
       moves += 1;
-      log('Append: 1 step (O(1))');
+      log(`Append ${raw} at index ${at}: 1 step (O(1))`);
     }
     renderMeta();
     setBusy(false);
@@ -345,9 +346,9 @@ export function arrayVisualizer(): HTMLElement {
     if (result.ok) {
       moves += result.moved + 1;
       if (result.moved > 0) {
-        log(`Insert at index ${index}: shifted ${result.moved} items, cost ${result.moved} moves (O(n))`);
+        log(`Insert ${raw} at index ${index}: shifted ${result.moved} items, cost ${result.moved} moves (O(n))`);
       } else {
-        log(`Insert at index ${index}: 1 step (O(1))`);
+        log(`Insert ${raw} at index ${index}: 1 step (O(1))`);
       }
     }
     renderMeta();
@@ -362,6 +363,7 @@ export function arrayVisualizer(): HTMLElement {
       return;
     }
     setBusy(true);
+    const removed = cellText(index);
     await fadeOut(index);
     for (let i = index + 1; i < model.size; i += 1) {
       await shiftLeftOne(i);
@@ -370,9 +372,9 @@ export function arrayVisualizer(): HTMLElement {
     if (result.ok) {
       moves += Math.max(1, result.moved);
       if (result.moved > 0) {
-        log(`Delete at index ${index}: shifted ${result.moved} items, cost ${result.moved} moves (O(n))`);
+        log(`Delete ${removed || '?'} at index ${index}: shifted ${result.moved} items, cost ${result.moved} moves (O(n))`);
       } else {
-        log(`Delete at index ${index}: 1 step (O(1))`);
+        log(`Delete ${removed || '?'} at index ${index}: 1 step (O(1))`);
       }
     }
     refreshSlots();
@@ -383,11 +385,13 @@ export function arrayVisualizer(): HTMLElement {
     if (busy) return;
     if (model.size === 0) { log('Pop on empty array: no steps.'); return; }
     setBusy(true);
-    await fadeOut(model.size - 1);
+    const at = model.size - 1;
+    await fadeOut(at);
+    const popped = cellText(at);
     const result = model.pop();
     if (result.ok) {
       moves += 1;
-      log('Pop: 1 step (O(1))');
+      log(`Pop ${popped || '?'}: 1 step (O(1))`);
     }
     refreshSlots();
     setBusy(false);
