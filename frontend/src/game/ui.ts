@@ -1,3 +1,4 @@
+import { startQuiz as openQuiz } from '../ui/quiz';
 import type { GameState } from './types';
 
 let modalRoot: HTMLElement | null = null;
@@ -66,7 +67,9 @@ export function openLessons(): void {
 }
 
 export function startQuiz(): void {
-  placeholder('Blackboard', 'Quiz topics will appear here. Pick a challenge to earn points.');
+  // Integration edit: the real Blackboard quiz lives in ../ui/quiz (Fhil's feature file).
+  // It draws into the shared modal itself, so nothing else here needs to change.
+  openQuiz();
 }
 
 export function goToCanteen(): void {

@@ -11,9 +11,13 @@ from .routes.canteen_routes import bp as canteen_bp
 def create_app(test_config: dict | None = None) -> Flask:
     app = Flask(__name__, static_folder=None)
     app.config.from_mapping(
+        # Dev fallback only: set SECRET_KEY in the environment before deploying, otherwise
+        # session cookies can be forged.
         SECRET_KEY=os.environ.get('SECRET_KEY', 'dev-only-change-me'),
         DATABASE=os.environ.get('DATABASE', str(Path(__file__).with_name('game.db'))),
         DIST_DIR=str(Path(__file__).resolve().parent.parent / 'static' / 'dist'),
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE='Lax',
     )
     if test_config:
         app.config.update(test_config)

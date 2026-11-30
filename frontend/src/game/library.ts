@@ -1,6 +1,6 @@
 import { WalkableScene } from './walkableScene';
 import { libraryRoom } from './rooms/libraryRoom';
-import { bindLibraryState, closeLibraryPlayground, closeStudyPanel, createLibrarySearch, openLibrarySuggestion, openStudyPanel } from '../ui/bookshelf';
+import { closeLibraryPlayground, closeStudyPanel, createLibrarySearch, openLibrarySuggestion, openStudyPanel } from '../ui/bookshelf';
 import { topicBySlug, topicProgress } from '../data/libraryData';
 import { SHORT_TITLES, TOPIC_COLORS, type TopicSlug } from '../data/topicMeta';
 import type { GameState } from './types';
@@ -28,7 +28,6 @@ export class LibraryScene extends WalkableScene {
     super(libraryRoom, state, badge, openStudyPanel, closeStudyPanel);
     preloadPython();
     window.addEventListener('game-scene-change', this.handleSceneChange);
-    bindLibraryState(state);
     this.searchElement = createLibrarySearch(openLibrarySuggestion);
     this.searchElement.classList.add('absolute', 'left-4', 'top-14', 'z-10');
     labelLayer.append(this.searchElement);
