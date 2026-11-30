@@ -30,9 +30,9 @@ const tables: Rect[] = [
 ];
 
 const seatRects: SeatZone[] = [
-  { id: 'seat-1', x: 228, y: 212, w: 32, h: 28, seatX: 214, seatY: 179, facing: 'down' },
-  { id: 'seat-3', x: 464, y: 212, w: 32, h: 28, seatX: 450, seatY: 179, facing: 'down' },
-  { id: 'seat-5', x: 700, y: 212, w: 32, h: 28, seatX: 686, seatY: 179, facing: 'down' },
+  { id: 'seat-1', x: 204, y: 296, w: 80, h: 44, seatX: 214, seatY: 248, facing: 'up' },
+  { id: 'seat-3', x: 440, y: 296, w: 80, h: 44, seatX: 450, seatY: 248, facing: 'up' },
+  { id: 'seat-5', x: 676, y: 296, w: 80, h: 44, seatX: 686, seatY: 248, facing: 'up' },
 ];
 
 export const libraryRoom: RoomConfig = {
@@ -43,6 +43,7 @@ export const libraryRoom: RoomConfig = {
   zones: [
     ...shelves.map(({ id, slug, title, ...rect }) => ({ ...rect, h: rect.h + 30, id, label: title, debugLabel: slug, onInteract: () => openTopicBySlug(slug) })),
     { id: 'door-classroom', label: 'Classroom', x: 48, y: 444, w: 72, h: 80, onInteract: () => window.dispatchEvent(new Event('go-home')) },
+    { id: 'door-canteen', label: 'Canteen', x: 840, y: 444, w: 72, h: 80, onInteract: () => window.dispatchEvent(new Event('go-canteen')) },
   ],
   seats: seatRects,
   art: [

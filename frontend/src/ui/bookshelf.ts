@@ -176,7 +176,7 @@ export function createLibrarySearch(onSelect: (suggestion: LibrarySuggestion) =>
 }
 
 function crumbs(items: string[]): HTMLElement {
-  const row = node('nav', 'mb-3 flex flex-wrap items-center gap-2 text-xs font-medium text-[#61738b] lg:text-sm');
+  const row = node('nav', 'flex flex-wrap items-center gap-1.5 text-xs font-medium text-[#61738b]');
   row.setAttribute('aria-label', 'Breadcrumb');
   items.forEach((item, index) => {
     if (index) row.append(node('span', 'text-[#9aa8b8]', '›'));
@@ -189,10 +189,10 @@ function progressHeader(topicSlug: string): HTMLElement {
   const topic = topicBySlug(topicSlug);
   if (!topic) return node('div');
   const data = topicProgress(topicSlug);
-  const wrap = node('div', 'mb-5');
-  wrap.append(node('p', 'text-sm leading-6 text-[#61738b] lg:text-base', topic.description));
-  const meterRow = node('div', 'mt-3 flex items-center gap-3');
-  const meter = node('div', 'h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[#eaf2ff]');
+  const wrap = node('div', 'space-y-1');
+  wrap.append(node('p', 'text-xs leading-5 text-[#61738b]', topic.description));
+  const meterRow = node('div', 'flex items-center gap-3');
+  const meter = node('div', 'h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[#eaf2ff]');
   const fill = node('div', 'h-full rounded-full bg-[#3375cb] transition-[width]');
   fill.style.width = `${data.percent}%`;
   meter.append(fill);
@@ -200,13 +200,13 @@ function progressHeader(topicSlug: string): HTMLElement {
   meter.setAttribute('aria-valuenow', String(data.percent));
   meter.setAttribute('aria-valuemin', '0');
   meter.setAttribute('aria-valuemax', '100');
-  meterRow.append(meter, node('span', 'shrink-0 text-sm font-semibold text-[#172b45]', `${data.read}/${data.total}`));
+  meterRow.append(meter, node('span', 'shrink-0 text-xs font-semibold text-[#172b45]', `${data.read}/${data.total}`));
   wrap.append(meterRow);
   return wrap;
 }
 
 function pickerPage(): HTMLElement {
-  const content = node('div', 'space-y-4');
+  const content = node('div', 'min-h-0 flex-1 overflow-y-auto space-y-4 pr-1');
   content.append(crumbs(['Library']));
   const search = createLibrarySearch(selectSuggestion);
   search.classList.remove('pointer-events-auto', 'w-64', 'max-w-[min(70vw,24rem)]', 'border', 'bg-white/95', 'p-2', 'shadow-lg');
@@ -224,10 +224,39 @@ function pickerPage(): HTMLElement {
 }
 
 function topicTab(slug: string, tab: 'lessons' | 'toolbox' | 'playground', selected: 'lessons' | 'toolbox' | 'playground'): HTMLButtonElement {
-  const value = button(tab === 'playground' ? 'Playground' : tab === 'toolbox' ? 'Toolbox' : 'Lessons', `rounded-t-lg px-4 py-2 text-sm font-semibold ${selected === tab ? 'border-b-2 border-[#3375cb] text-[#3375cb]' : 'text-[#61738b]'}`, () => push({ view: 'topic', topicSlug: slug, tab }));
+  const isSelected = selected === tab;
+  const value = button(
+    tab === 'playground' ? 'Playground' : tab === 'toolbox' ? 'Toolbox' : 'Lessons',
+    `border-b-2 px-4 py-2 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3375cb] ${isSelected ? 'border-[#3375cb] text-[#3375cb]' : 'border-transparent text-[#61738b] hover:text-[#172b45]'}`,
+    () => push({ view: 'topic', topicSlug: slug, tab }),
+  );
   value.dataset.topicTab = tab;
-  value.setAttribute('aria-pressed', String(selected === tab));
+  value.setAttribute('role', 'tab');
+  value.setAttribute('aria-selected', String(isSelected));
+  value.tabIndex = isSelected ? 0 : -1;
   return value;
+}
+
+function bindTablistArrows(tablist: HTMLElement): void {
+  tablist.addEventListener('keydown', (event: KeyboardEvent) => {
+    const tabs = [...tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const current = document.activeElement as HTMLButtonElement | null;
+    const index = current ? tabs.indexOf(current) : -1;
+    if (index === -1) return;
+    let next = -1;
+    if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+    else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = tabs.length - 1;
+    if (next === -1) return;
+    event.preventDefault();
+    const targetTab = tabs[next];
+    const targetName = targetTab.dataset.topicTab;
+    targetTab.click();
+    if (targetName) {
+      window.requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`[data-topic-tab="${targetName}"]`)?.focus({ preventScroll: true }));
+    }
+  });
 }
 
 function openInPlayground(slug: string, code: string): HTMLElement {
@@ -256,36 +285,46 @@ function openInPlayground(slug: string, code: string): HTMLElement {
 function topicPage(slug: string, tab: 'lessons' | 'toolbox' | 'playground'): HTMLElement | undefined {
   const topic = topicBySlug(slug);
   if (!topic) return undefined;
-  const content = node('div', 'space-y-4');
-  content.append(crumbs(breadcrumb(slug)), progressHeader(slug));
-  const tabs = node('div', 'flex flex-wrap gap-2 border-b border-[#dfe6ee]');
-  tabs.append(topicTab(slug, 'lessons', tab), topicTab(slug, 'toolbox', tab), topicTab(slug, 'playground', tab));
-  content.append(tabs);
+  const content = node('div', 'flex min-h-0 flex-1 flex-col');
+  const header = node('div', 'shrink-0 space-y-1.5 pb-0');
+  header.append(crumbs(breadcrumb(slug)), progressHeader(slug));
+  const tabBar = node('div', 'mt-2 flex gap-0 border-b border-[#dfe6ee]');
+  tabBar.setAttribute('role', 'tablist');
+  tabBar.append(topicTab(slug, 'lessons', tab), topicTab(slug, 'toolbox', tab), topicTab(slug, 'playground', tab));
+  bindTablistArrows(tabBar);
+  header.append(tabBar);
 
+  const body = node('div', 'min-h-0 flex-1 overflow-y-auto pt-3 pr-1');
   if (tab === 'playground') {
-    content.append(playground({ topicSlug: slug, ...(topic.methods_setup_code ? { setupCode: topic.methods_setup_code } : {}) }));
+    body.append(playground({ topicSlug: slug, ...(topic.methods_setup_code ? { setupCode: topic.methods_setup_code } : {}) }));
   } else if (tab === 'lessons') {
-    const list = node('div', 'space-y-3');
+    const list = node('div', 'space-y-2');
     for (const lesson of lessonsForTopic(slug).toArray()) {
       const id = idForLesson(lesson);
-      const card = node('article', 'rounded-xl border border-[#dfe6ee] bg-[#f7fafc] p-4');
-      const head = node('div', 'flex flex-wrap items-start justify-between gap-3');
-      const title = node('h3', 'text-base font-semibold text-[#172b45] lg:text-lg', lesson.title);
-      const badges = node('div', 'flex flex-wrap items-center gap-2');
-      badges.append(node('span', 'rounded-full bg-[#fff7d7] px-2 py-1 text-xs font-semibold text-[#826018]', lesson.difficulty));
-      if (progress.isDone(slug, id)) badges.append(node('span', 'rounded-full bg-[#eaf6ef] px-2 py-1 text-xs font-semibold text-[#238265]', '✓ Done'));
-      head.append(title, badges);
-      card.append(head, node('p', 'mt-2 text-sm leading-6 text-[#61738b] lg:text-base', lesson.summary));
-      card.append(button('Open lesson', 'mt-3 rounded-lg bg-[#3375cb] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2865b2]', () => openLesson(id)));
+      // Card: flex-row on lg (title+difficulty left, Open right), stacked on small
+      const card = node('article', 'flex flex-col gap-1.5 rounded-xl border border-[#dfe6ee] bg-[#f7fafc] p-3');
+      const topRow = node('div', 'flex flex-wrap items-start gap-2');
+      const info = node('div', 'min-w-0 flex-1');
+      const titleRow = node('div', 'flex flex-wrap items-center gap-2');
+      titleRow.append(node('h3', 'text-sm font-semibold text-[#172b45]', lesson.title));
+      titleRow.append(node('span', 'rounded-full bg-[#fff7d7] px-2 py-0.5 text-xs font-semibold text-[#826018]', lesson.difficulty));
+      if (progress.isDone(slug, id)) titleRow.append(node('span', 'rounded-full bg-[#eaf6ef] px-2 py-0.5 text-xs font-semibold text-[#238265]', '✓ Done'));
+      info.append(titleRow, node('p', 'mt-0.5 text-xs leading-5 text-[#61738b]', lesson.summary));
+      topRow.append(info);
+      // Open button: on lg sit beside (shrink-0), on small goes below
+      const openBtn = button('Open lesson', 'shrink-0 rounded-lg bg-[#3375cb] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2865b2] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3375cb] hidden lg:block', () => openLesson(id));
+      const openBtnSm = button('Open lesson', 'w-full rounded-lg bg-[#3375cb] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2865b2] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3375cb] lg:hidden', () => openLesson(id));
+      topRow.append(openBtn);
+      card.append(topRow, openBtnSm);
       list.append(card);
     }
-    content.append(list);
+    body.append(list);
   } else {
     if (topic.methods_setup_code) {
-      const details = node('details', 'rounded-xl border border-[#dfe6ee] p-4');
-      details.append(node('summary', 'cursor-pointer font-semibold text-[#172b45]', 'Starter code'));
+      const details = node('details', 'rounded-xl border border-[#dfe6ee] p-3');
+      details.append(node('summary', 'cursor-pointer text-sm font-semibold text-[#172b45]', 'Starter code'));
       details.append(codeBlock(topic.methods_setup_code));
-      content.append(details);
+      body.append(details);
     }
     const cards = node('div', 'grid gap-3 xl:grid-cols-2');
     for (const method of topic.useful_methods) {
@@ -305,120 +344,313 @@ function topicPage(slug: string, tab: 'lessons' | 'toolbox' | 'playground'): HTM
       card.append(node('p', 'mt-1 text-sm leading-6 text-[#61738b]', method.tip));
       cards.append(card);
     }
-    content.append(cards);
+    body.append(cards);
   }
-  content.append(button('Back', 'rounded-lg border border-[#dfe6ee] px-4 py-2 text-sm font-semibold text-[#61738b] hover:bg-[#f7fafc]', back));
+  content.append(header, body);
   return content;
 }
 
+function lessonTab(
+  name: string,
+  label: string,
+  selected: string,
+): HTMLButtonElement {
+  const isSelected = selected === name;
+  const btn = button(
+    label,
+    `border-b-2 px-4 py-2 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3375cb] ${
+      isSelected ? 'border-[#3375cb] text-[#3375cb]' : 'border-transparent text-[#61738b] hover:text-[#172b45]'
+    }`,
+    () => {},
+  );
+  btn.dataset.lessonTab = name;
+  btn.setAttribute('role', 'tab');
+  btn.setAttribute('aria-selected', String(isSelected));
+  btn.tabIndex = isSelected ? 0 : -1;
+  return btn;
+}
+
 function lessonPage(id: LessonId): HTMLElement | undefined {
-  const lesson = lessonById(id);
-  if (!lesson) return undefined;
-  const content = node('div', 'space-y-6');
-  content.append(crumbs(breadcrumb(id)), node('p', 'text-sm leading-6 text-[#61738b] lg:text-base', lesson.summary));
-
-  const what = section('What is it');
-  what.append(node('p', 'text-sm leading-6 text-[#61738b] lg:text-base', lesson.what_is_it));
-  what.append(node('blockquote', 'mt-3 rounded-xl border-l-4 border-[#3375cb] bg-[#eaf2ff] p-4 text-sm leading-6 text-[#172b45] lg:text-base', `Analogy: ${lesson.analogy}`));
-  content.append(what);
-
-  const why = section('Why we use it');
-  why.append(node('p', 'text-sm leading-6 text-[#61738b] lg:text-base', lesson.why_use_it));
-  content.append(why);
-
-  const where = section('Where it is used');
-  const whereList = node('ul', 'list-disc space-y-1 pl-6 text-sm leading-6 text-[#61738b] lg:text-base');
-  for (const item of lesson.where_used) whereList.append(node('li', '', item));
-  where.append(whereList);
-  content.append(where);
-
-  const whenGrid = node('div', 'grid gap-4 md:grid-cols-2');
-  for (const [title, icon, values] of [['When to use it', '✓', lesson.when_to_use], ['When not to use it', '!', lesson.when_not_to_use]] as const) {
-    const panel = section(`${icon} ${title}`);
-    const list = node('ul', 'list-disc space-y-1 pl-6 text-sm leading-6 text-[#61738b] lg:text-base');
-    for (const item of values) list.append(node('li', '', item));
-    panel.append(list);
-    whenGrid.append(panel);
-  }
-  content.append(whenGrid);
-
-  const examples = section('Examples');
-  for (const example of lesson.examples) {
-    const card = node('article', 'space-y-3 rounded-xl border border-[#dfe6ee] p-4');
-    card.append(node('h4', 'text-base font-semibold text-[#172b45] lg:text-lg', example.title));
-    card.append(node('p', 'text-sm leading-6 text-[#61738b]', example.what_to_notice));
-    card.append(codeBox({ code: example.code, expectedOutput: example.expected_output, outputLabel: 'Saved output' }));
-    card.append(openInPlayground(lesson.topic_slug, example.code));
-    card.append(node('h5', 'text-xs font-bold uppercase tracking-wide text-[#172b45]', 'Why this output'));
-    for (const item of example.output_explanation) {
-      const explanation = node('div', 'rounded-lg bg-[#f7fafc] p-3');
-      explanation.append(node('code', 'block overflow-x-auto font-mono text-xs text-[#172b45]', item.shows));
-      explanation.append(node('p', 'mt-1 text-sm leading-6 text-[#61738b]', item.why));
-      card.append(explanation);
-    }
-    examples.append(card);
-  }
-  content.append(examples);
-
-  const complexity = section('Complexity');
-  const table = node('table', 'w-full border-collapse text-left text-sm');
-  const header = node('tr', 'border-b border-[#dfe6ee]');
-  header.append(node('th', 'px-3 py-2 font-semibold text-[#172b45]', 'Operation'), node('th', 'px-3 py-2 font-semibold text-[#172b45]', 'Cost'));
-  const thead = node('thead'); thead.append(header); table.append(thead);
-  const tbody = node('tbody');
-  for (const item of lesson.complexity) {
-    const row = node('tr', 'border-b border-[#dfe6ee]');
-    row.append(node('td', 'px-3 py-2 text-[#61738b]', item.operation), node('td', 'px-3 py-2 font-mono text-[#3375cb]', item.time));
-    tbody.append(row);
-  }
-  table.append(tbody); complexity.append(table); content.append(complexity);
-
-  const takeaways = section('Key takeaways');
-  const takeawayList = node('ul', 'list-disc space-y-1 pl-6 text-sm leading-6 text-[#61738b] lg:text-base');
-  for (const item of lesson.key_takeaways) takeawayList.append(node('li', '', item));
-  takeaways.append(takeawayList); content.append(takeaways);
-
-  const references = section('References');
-  const refList = node('ul', 'space-y-2 text-sm leading-6');
-  for (const reference of lesson.references) {
-    const li = node('li');
-    if (reference.url) {
-      const link = node('a', 'font-semibold text-[#3375cb] underline', reference.title);
-      link.href = reference.url;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      li.append(link);
-    } else li.append(node('span', 'font-semibold text-[#172b45]', reference.title));
-    li.append(document.createTextNode(` · ${reference.author} · ${reference.location}`));
-    refList.append(li);
-  }
-  references.append(refList); content.append(references);
-
-  const controls = node('div', 'flex flex-wrap items-center gap-2 border-t border-[#dfe6ee] pt-4');
+  const lessonMaybe = lessonById(id);
+  if (!lessonMaybe) return undefined;
+  // Alias to a typed const so nested closures see the non-undefined type
+  const lesson: NonNullable<typeof lessonMaybe> = lessonMaybe;
   const previous = prevLesson(id);
   const next = nextLesson(id);
-  controls.append(button('Previous', 'rounded-lg border border-[#dfe6ee] px-3 py-2 text-sm font-semibold text-[#3375cb] disabled:cursor-not-allowed disabled:opacity-40', () => { if (previous) openLesson(idForLesson(previous)); }, !previous));
-  controls.append(button('Next', 'rounded-lg border border-[#dfe6ee] px-3 py-2 text-sm font-semibold text-[#3375cb] disabled:cursor-not-allowed disabled:opacity-40', () => { if (next) openLesson(idForLesson(next)); }, !next));
-  controls.append(button('Back', 'rounded-lg border border-[#dfe6ee] px-3 py-2 text-sm font-semibold text-[#61738b]', back));
-  controls.append(button('Close', 'rounded-lg border border-[#dfe6ee] px-3 py-2 text-sm font-semibold text-[#61738b]', () => closeModal()));
-  const mark = button(progress.isDone(lesson.topic_slug, id) ? '✓ Marked as read' : 'Mark as read', 'rounded-lg bg-[#3375cb] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50', () => {}, progress.isDone(lesson.topic_slug, id));
+
+  // ── Outer wrapper – flex column, no self-scroll (parent card scrolls nothing; body does)
+  const wrap = node('div', 'flex min-h-0 flex-1 flex-col');
+
+  // ── Sticky header ──────────────────────────────────────────────────────────
+  const hdr = node('div', 'shrink-0 space-y-1.5');
+
+  // Row 1: breadcrumb
+  hdr.append(crumbs(breadcrumb(id)));
+
+  // Row 2: difficulty + controls
+  const controlRow = node('div', 'flex flex-wrap items-center gap-1.5');
+  controlRow.append(
+    node('span', 'rounded-full bg-[#fff7d7] px-2 py-0.5 text-xs font-semibold text-[#826018]', lesson.difficulty),
+  );
+  controlRow.append(
+    button('← Prev', 'rounded-lg border border-[#dfe6ee] px-2.5 py-1 text-xs font-semibold text-[#3375cb] disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3375cb]',
+      () => { if (previous) openLesson(idForLesson(previous)); }, !previous),
+    button('Next →', 'rounded-lg border border-[#dfe6ee] px-2.5 py-1 text-xs font-semibold text-[#3375cb] disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3375cb]',
+      () => { if (next) openLesson(idForLesson(next)); }, !next),
+  );
+  // spacer
+  controlRow.append(node('span', 'flex-1'));
+  controlRow.append(
+    button('Back', 'rounded-lg border border-[#dfe6ee] px-2.5 py-1 text-xs font-semibold text-[#61738b] hover:bg-[#f7fafc] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3375cb]', back),
+    button('Close', 'rounded-lg border border-[#dfe6ee] px-2.5 py-1 text-xs font-semibold text-[#61738b] hover:bg-[#f7fafc] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3375cb]', () => closeModal()),
+  );
+  const mark = button(
+    progress.isDone(lesson.topic_slug, id) ? '✓ Read' : 'Mark as read',
+    'rounded-lg bg-[#3375cb] px-2.5 py-1 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3375cb]',
+    () => {},
+    progress.isDone(lesson.topic_slug, id),
+  );
   mark.addEventListener('click', () => {
     // Points option (a): reading a lesson only records the Done checkmark in localStorage.
     // The HUD reads its value from the server, so nothing is added to gameState here.
     if (!progress.markDone(lesson.topic_slug, id)) return;
-    mark.textContent = '✓ Marked as read';
+    mark.textContent = '✓ Read';
     mark.disabled = true;
   });
-  controls.append(mark);
-  content.append(controls);
-  return content;
+  controlRow.append(mark);
+  hdr.append(controlRow);
+
+  // ── Tab bar ────────────────────────────────────────────────────────────────
+  let activeTab: 'learn' | 'examples' | 'summary' = 'learn';
+  const tabBar = node('div', 'mt-1 flex gap-0 border-b border-[#dfe6ee]');
+  tabBar.setAttribute('role', 'tablist');
+  const tabLearn = lessonTab('learn', 'Learn', activeTab);
+  const tabExamples = lessonTab('examples', 'Examples', activeTab);
+  const tabSummary = lessonTab('summary', 'Summary', activeTab);
+  tabBar.append(tabLearn, tabExamples, tabSummary);
+  hdr.append(tabBar);
+  wrap.append(hdr);
+
+  // ── Scrollable body ────────────────────────────────────────────────────────
+  const body = node('div', 'min-h-0 flex-1 overflow-y-auto pt-3 pr-1');
+  wrap.append(body);
+
+  // ── Tab: Learn ─────────────────────────────────────────────────────────────
+  function buildLearnPanel(): HTMLElement {
+    const panel = node('div', 'space-y-5');
+
+    const sumSec = node('section', 'space-y-1');
+    sumSec.append(node('p', 'text-sm leading-6 text-[#61738b]', lesson.summary));
+    panel.append(sumSec);
+
+    const what = node('section', 'space-y-2');
+    what.append(node('h3', 'text-base font-bold text-[#172b45]', 'What is it'));
+    what.append(node('p', 'text-sm leading-6 text-[#61738b]', lesson.what_is_it));
+    const analogy = node('blockquote', 'rounded-xl border-l-4 border-[#3375cb] bg-[#eaf2ff] p-3 text-sm leading-6 text-[#172b45]');
+    analogy.textContent = `Analogy: ${lesson.analogy}`;
+    what.append(analogy);
+    panel.append(what);
+
+    const why = node('section', 'space-y-2');
+    why.append(node('h3', 'text-base font-bold text-[#172b45]', 'Why we use it'));
+    why.append(node('p', 'text-sm leading-6 text-[#61738b]', lesson.why_use_it));
+    panel.append(why);
+
+    const where = node('section', 'space-y-2');
+    where.append(node('h3', 'text-base font-bold text-[#172b45]', 'Where it is used'));
+    const whereList = node('ul', 'list-disc space-y-1 pl-6 text-sm leading-6 text-[#61738b]');
+    for (const item of lesson.where_used) whereList.append(node('li', '', item));
+    where.append(whereList);
+    panel.append(where);
+
+    const whenGrid = node('div', 'grid gap-3 md:grid-cols-2');
+    for (const [title, values] of [['✓ When to use it', lesson.when_to_use], ['✗ When not to use it', lesson.when_not_to_use]] as const) {
+      const sec = node('section', 'space-y-2 rounded-xl border border-[#dfe6ee] p-3');
+      sec.append(node('h3', 'text-sm font-bold text-[#172b45]', title));
+      const list = node('ul', 'list-disc space-y-1 pl-5 text-sm leading-6 text-[#61738b]');
+      for (const item of values) list.append(node('li', '', item));
+      sec.append(list);
+      whenGrid.append(sec);
+    }
+    panel.append(whenGrid);
+    return panel;
+  }
+
+  // ── Tab: Examples ──────────────────────────────────────────────────────────
+  function buildExamplesPanel(): HTMLElement {
+    const panel = node('div', 'space-y-3');
+    const examples = lesson.examples;
+    if (!examples.length) {
+      panel.append(node('p', 'text-sm text-[#61738b]', 'No examples.'));
+      return panel;
+    }
+    let currentIndex = 0;
+
+    // ── Stepper bar ───────────────────────────────────────────────────────────
+    const stepRow = node('div', 'flex items-center gap-2');
+    const prevEx = button('← Prev',
+      'rounded-lg border border-[#dfe6ee] px-3 py-1.5 text-sm font-semibold text-[#3375cb] disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3375cb]',
+      () => { if (currentIndex > 0) { currentIndex--; renderExample(); } });
+    const nextEx = button('Next →',
+      'rounded-lg border border-[#dfe6ee] px-3 py-1.5 text-sm font-semibold text-[#3375cb] disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3375cb]',
+      () => { if (currentIndex < examples.length - 1) { currentIndex++; renderExample(); } });
+    const stepLabel = node('span', 'flex-1 text-center text-sm font-semibold text-[#172b45]');
+    stepRow.append(prevEx, stepLabel, nextEx);
+    stepRow.setAttribute('role', 'navigation');
+    stepRow.setAttribute('aria-label', 'Example navigation');
+    panel.append(stepRow);
+
+    // ── Example card slot ─────────────────────────────────────────────────────
+    const cardSlot = node('div', '');
+    panel.append(cardSlot);
+
+    function renderExample(): void {
+      const example = examples[currentIndex];
+      if (!example) return;
+      stepLabel.textContent = `Example ${currentIndex + 1} of ${examples.length}`;
+      prevEx.disabled = currentIndex === 0;
+      nextEx.disabled = currentIndex === examples.length - 1;
+
+      const card = node('article', 'space-y-4 rounded-xl border border-[#dfe6ee] bg-white p-4');
+
+      // Title
+      card.append(node('h4', 'text-base font-bold text-[#172b45]', example.title));
+
+      // What to notice — callout style
+      const notice = node('p', 'rounded-lg bg-[#eaf2ff] px-3 py-2 text-sm leading-6 text-[#172b45]');
+      notice.textContent = example.what_to_notice;
+      card.append(notice);
+
+      // Full-width code editor + output
+      card.append(codeBox({
+        code: example.code,
+        expectedOutput: example.expected_output,
+      }));
+
+      // Open in Playground
+      card.append(openInPlayground(lesson.topic_slug, example.code));
+
+      // ── Why this output ───────────────────────────────────────────────────
+      const whySection = node('div', 'space-y-2');
+      whySection.append(node('h5', 'text-sm font-bold text-[#172b45]', 'Why this output'));
+      for (const item of example.output_explanation) {
+        const row = node('div', 'rounded-lg border border-[#dfe6ee] bg-[#f7fafc] p-3 space-y-1');
+        // Output line in its own pre block
+        const codePre = node('pre', 'overflow-x-auto rounded bg-[#101b2b] px-3 py-1.5 font-mono text-xs text-[#eaf2ff]');
+        codePre.textContent = item.shows;
+        row.append(codePre);
+        // Reason below — clearly separated
+        const reason = node('p', 'text-sm leading-6 text-[#61738b]');
+        reason.textContent = item.why;
+        row.append(reason);
+        whySection.append(row);
+      }
+      card.append(whySection);
+
+      cardSlot.replaceChildren(card);
+    }
+
+    renderExample();
+    return panel;
+  }
+
+
+  // ── Tab: Summary ───────────────────────────────────────────────────────────
+  function buildSummaryPanel(): HTMLElement {
+    const panel = node('div', 'space-y-5');
+
+    const complexity = node('section', 'space-y-2');
+    complexity.append(node('h3', 'text-base font-bold text-[#172b45]', 'Complexity'));
+    const table = node('table', 'w-full border-collapse text-left text-sm');
+    const hRow = node('tr', 'border-b border-[#dfe6ee]');
+    hRow.append(node('th', 'px-3 py-2 font-semibold text-[#172b45]', 'Operation'), node('th', 'px-3 py-2 font-semibold text-[#172b45]', 'Cost'));
+    const thead = node('thead'); thead.append(hRow); table.append(thead);
+    const tbody = node('tbody');
+    for (const item of lesson.complexity) {
+      const row = node('tr', 'border-b border-[#dfe6ee]');
+      row.append(node('td', 'px-3 py-2 text-[#61738b]', item.operation), node('td', 'px-3 py-2 font-mono text-[#3375cb]', item.time));
+      tbody.append(row);
+    }
+    table.append(tbody); complexity.append(table); panel.append(complexity);
+
+    const takeaways = node('section', 'space-y-2');
+    takeaways.append(node('h3', 'text-base font-bold text-[#172b45]', 'Key takeaways'));
+    const takeawayList = node('ul', 'list-disc space-y-1 pl-6 text-sm leading-6 text-[#61738b]');
+    for (const item of lesson.key_takeaways) takeawayList.append(node('li', '', item));
+    takeaways.append(takeawayList); panel.append(takeaways);
+
+    const references = node('section', 'space-y-2');
+    references.append(node('h3', 'text-base font-bold text-[#172b45]', 'References'));
+    const refList = node('ul', 'space-y-2 text-sm leading-6');
+    for (const reference of lesson.references) {
+      const li = node('li');
+      if (reference.url) {
+        const link = node('a', 'font-semibold text-[#3375cb] underline', reference.title);
+        link.href = reference.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        li.append(link);
+      } else {
+        li.append(node('span', 'font-semibold text-[#172b45]', reference.title));
+      }
+      li.append(document.createTextNode(` · ${reference.author} · ${reference.location}`));
+      refList.append(li);
+    }
+    references.append(refList); panel.append(references);
+    return panel;
+  }
+
+  // ── Tab switching ──────────────────────────────────────────────────────────
+  function activateLessonTab(name: 'learn' | 'examples' | 'summary'): void {
+    activeTab = name;
+    for (const btn of [tabLearn, tabExamples, tabSummary]) {
+      const isNow = btn.dataset.lessonTab === name;
+      btn.setAttribute('aria-selected', String(isNow));
+      btn.tabIndex = isNow ? 0 : -1;
+      if (isNow) {
+        btn.className = btn.className
+          .replace('border-transparent text-[#61738b] hover:text-[#172b45]', '')
+          .replace('border-[#3375cb] text-[#3375cb]', '') +
+          ' border-[#3375cb] text-[#3375cb]';
+      } else {
+        btn.className = btn.className
+          .replace('border-transparent text-[#61738b] hover:text-[#172b45]', '')
+          .replace('border-[#3375cb] text-[#3375cb]', '') +
+          ' border-transparent text-[#61738b] hover:text-[#172b45]';
+      }
+    }
+    body.scrollTop = 0;
+    if (name === 'learn') body.replaceChildren(buildLearnPanel());
+    else if (name === 'examples') body.replaceChildren(buildExamplesPanel());
+    else body.replaceChildren(buildSummaryPanel());
+  }
+
+  tabLearn.addEventListener('click', () => activateLessonTab('learn'));
+  tabExamples.addEventListener('click', () => activateLessonTab('examples'));
+  tabSummary.addEventListener('click', () => activateLessonTab('summary'));
+
+  // Arrow-key navigation on the lesson tablist
+  tabBar.addEventListener('keydown', (event: KeyboardEvent) => {
+    const tabs = [tabLearn, tabExamples, tabSummary];
+    const current = document.activeElement as HTMLElement | null;
+    const index = current ? tabs.indexOf(current as HTMLButtonElement) : -1;
+    if (index === -1) return;
+    let next = -1;
+    if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+    else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = tabs.length - 1;
+    if (next === -1) return;
+    event.preventDefault();
+    tabs[next].click();
+    window.requestAnimationFrame(() => tabs[next].focus({ preventScroll: true }));
+  });
+
+  // Render initial tab
+  activateLessonTab('learn');
+  return wrap;
 }
 
-function section(title: string): HTMLElement {
-  const value = node('section', 'space-y-2');
-  value.append(node('h3', 'text-lg font-bold text-[#172b45] lg:text-xl', title));
-  return value;
-}
 
 export function openStudyPanel(_seatId: string): void {
   returnFocus = document.querySelector<HTMLElement>('#game');
@@ -429,6 +661,13 @@ export function openStudyPanel(_seatId: string): void {
     : { view: 'picker' as const };
   if (initial.topicSlug) activateTopic(initial.topicSlug);
   navigation.push(initial);
+  renderNavigation();
+}
+
+export function openTopicExplorer(): void {
+  returnFocus = document.querySelector<HTMLElement>('#game');
+  navigation.clear();
+  navigation.push({ view: 'picker' });
   renderNavigation();
 }
 

@@ -2,10 +2,13 @@ import { CANVAS_HEIGHT, CANVAS_WIDTH, canteenArt, canteenBounds, canteenExit, ca
 import { getMovement, startInput } from './input';
 import type { CanteenShop, GameState, Rect, Zone } from './types';
 import { closeModal, goToCanteen } from './ui';
+import { playDoor, playFootstep } from './sound';
 import { LibraryScene } from './library';
 import { bindGame, goTo } from './game';
 import { HomeScene } from './homeWalkable';
+import { canteenRoom } from './rooms/canteenRoom';
 import { handleLibraryEscape } from '../ui/bookshelf';
+import type { InteractZone } from '../types';
 
 const assetFiles = [
   'classroom.svg', 'bookshelf.svg', 'blackboard.svg', 'canteen.svg', 'desk-upper-left.svg',
@@ -18,11 +21,15 @@ const assetFiles = [
 ];
 const images = new Map<string, HTMLImageElement>();
 let activeZone: Zone | null = null;
+let activeCanteenZone: InteractZone | null = null;
 let activeShop: CanteenShop | null = null;
 let selectedShop: CanteenShop | null = null;
 let activeExit = false;
 let selectedAvatar: 'boy' | 'girl' = 'girl';
 let debugEnabled = false;
+let canteenFacing: 'left' | 'right' | 'up' | 'down' = 'down';
+let canteenMoving = false;
+let canteenWalkTime = 0;
 
 export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTMLElement): void {
   const context = canvas.getContext('2d');
@@ -35,8 +42,8 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
   const libraryLabels = document.querySelector<HTMLElement>('#library-labels');
   if (!libraryLabels) throw new Error('Library label layer was not found.');
   let homeScene = new HomeScene(state, badge);
-  window.addEventListener('go-library', () => { goTo('library'); library?.dispose(); library = new LibraryScene(state, badge, canvas, libraryLabels); library.debug = debugEnabled; });
-  window.addEventListener('go-home', () => { library?.setVisible(false); goTo('home'); });
+  window.addEventListener('go-library', () => { playDoor(); goTo('library'); library?.dispose(); library = new LibraryScene(state, badge, canvas, libraryLabels); library.debug = debugEnabled; });
+  window.addEventListener('go-home', () => { playDoor(); library?.setVisible(false); goTo('home'); });
   window.addEventListener('go-canteen', () => { library?.setVisible(false); goToCanteen(); });
   for (const file of assetFiles) {
     const image = new Image();
@@ -58,6 +65,7 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
       player.y = start.y;
       lastScene = state.scene;
       activeZone = null;
+      activeCanteenZone = null;
       activeShop = null;
       selectedShop = null;
       window.dispatchEvent(new CustomEvent('shop-selected', { detail: null }));
@@ -65,6 +73,16 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
     if ((state.scene === 'library' && library) || state.scene === 'home') { const scene = state.scene === 'library' ? library : homeScene; if(scene){context.clearRect(0,0,CANVAS_WIDTH,CANVAS_HEIGHT);scene.update(delta);scene.draw(context);} requestAnimationFrame(draw); return; }
     if (!state.modalOpen) {
       const direction = getMovement();
+      canteenMoving = direction.x !== 0 || direction.y !== 0;
+      if (canteenMoving) {
+        canteenWalkTime += delta;
+        canteenFacing = Math.abs(direction.x) >= Math.abs(direction.y)
+          ? (direction.x < 0 ? 'left' : 'right')
+          : (direction.y < 0 ? 'up' : 'down');
+        playFootstep();
+      } else {
+        canteenWalkTime = 0;
+      }
       const length = Math.hypot(direction.x, direction.y) || 1;
       const dx = direction.x / length * playerSpeed * delta;
       const dy = direction.y / length * playerSpeed * delta;
@@ -73,24 +91,38 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
       const blockers = state.scene === 'canteen' ? canteenObstacles : obstacles;
       moveAxis(player, dx, 0, bounds, blockers, size);
       moveAxis(player, 0, dy, bounds, blockers, size);
+    } else {
+      canteenMoving = false;
+      canteenWalkTime = 0;
     }
     context.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     if (state.scene === 'canteen') {
       drawCanteen(context, player);
       activeZone = null;
-      activeShop = findShop(player);
+      activeCanteenZone = findZone(player, canteenRoom.zones, canteenPlayerSize);
+      const zoneId = activeCanteenZone?.id;
+      activeShop = zoneId ? canteenShops.find((shop) => shop.id === zoneId) ?? null : null;
       drawShopHighlight(context, activeShop);
     } else {
       drawScene(context, player);
-      activeZone = findZone(player);
+      activeZone = findZone(player, zones);
+      activeCanteenZone = null;
       activeShop = null;
       drawZoneEffects(context, activeZone);
     }
     if (debugEnabled) drawDebug(context, player, state.scene === 'canteen');
-    activeExit = state.scene === 'canteen' && intersects({ x: player.x, y: player.y, ...canteenPlayerSize }, canteenExit.interaction);
-    const nearby = state.scene === 'canteen' ? activeShop ?? (activeExit ? { label: 'Classroom exit' } : null) : activeZone;
+    activeExit = state.scene === 'canteen' && activeCanteenZone?.id === 'canteen-exit';
+    const nearby = state.scene === 'canteen' ? activeCanteenZone : activeZone;
     badge.classList.toggle('hidden', !nearby || state.modalOpen);
-    badge.innerHTML = nearby ? `<span class="rounded-md bg-[#fff7d7] px-2 py-1 font-bold text-[#826018]">Press E</span><span>${state.scene === 'canteen' ? activeShop?.name ?? 'Classroom exit' : activeZone?.label ?? ''}</span>` : '';
+    badge.replaceChildren();
+    if (nearby) {
+      const key = document.createElement('span');
+      key.className = 'rounded-md bg-[#fff7d7] px-2 py-1 font-bold text-[#826018]';
+      key.textContent = 'Press E';
+      const text = document.createElement('span');
+      text.textContent = nearby.label;
+      badge.append(key, text);
+    }
     requestAnimationFrame(draw);
   };
   startInput(
@@ -99,12 +131,12 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
       if (state.modalOpen) return;
       if (state.scene === 'home') {
         homeScene.interact();
-      } else if (state.scene === 'library') { library?.interact(); } else if (activeExit) {
-        state.scene = 'home';
-        window.dispatchEvent(new Event('game-scene-change'));
-      } else if (activeShop) {
+      } else if (state.scene === 'library') {
+        library?.interact();
+      } else if (state.scene === 'canteen') {
+        // The room zone decides what happens: counters open the shop UI, the exit goes home.
         selectedShop = activeShop;
-        window.dispatchEvent(new CustomEvent('shop-selected', { detail: selectedShop }));
+        activeCanteenZone?.onInteract();
       }
     },
     () => {
@@ -134,15 +166,20 @@ function intersects(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
-function findZone(player: { x: number; y: number }): Zone | null {
-  const center = { x: player.x + playerSize.w / 2, y: player.y + playerSize.h / 2 };
-  let closest: Zone | null = null;
+function findZone<T extends Rect & { id: string; label: string }>(
+  player: { x: number; y: number },
+  list: readonly T[],
+  size: { w: number; h: number } = playerSize,
+): T | null {
+  const center = { x: player.x + size.w / 2, y: player.y + size.h / 2 };
+  let closest: T | null = null;
   let closestDistance = Number.POSITIVE_INFINITY;
-  for (const zone of zones) {
+  for (const zone of list) {
     const px = Math.max(zone.x, Math.min(center.x, zone.x + zone.w));
     const py = Math.max(zone.y, Math.min(center.y, zone.y + zone.h));
     const distance = Math.hypot(center.x - px, center.y - py);
-    if ((intersects({ x: player.x, y: player.y, ...playerSize }, zone) || distance <= interactionDistance) && distance < closestDistance) {
+    const body = { x: player.x, y: player.y, w: size.w, h: size.h };
+    if ((intersects(body, zone) || distance <= interactionDistance) && distance < closestDistance) {
       closest = zone;
       closestDistance = distance;
     }
@@ -163,12 +200,6 @@ function drawScene(context: CanvasRenderingContext2D, player: { x: number; y: nu
   obstacles.forEach((obstacle, index) => drawImage(context, deskAssets[index], obstacle));
   drawImage(context, 'player.svg', { ...player, ...playerSize });
   drawZoneLabels(context);
-}
-
-function findShop(player: { x: number; y: number }): CanteenShop | null {
-  const body = { x: player.x, y: player.y, ...canteenPlayerSize };
-  const center = { x: player.x + canteenPlayerSize.w / 2, y: player.y + canteenPlayerSize.h / 2 };
-  return canteenShops.find((shop) => intersects(body, shop.interaction) || Math.hypot(center.x - shop.interaction.x - shop.interaction.w / 2, center.y - shop.interaction.y - shop.interaction.h / 2) < interactionDistance) ?? null;
 }
 
 function drawCanteen(context: CanvasRenderingContext2D, player: { x: number; y: number }): void {
@@ -205,9 +236,18 @@ function drawCanteenLabel(context: CanvasRenderingContext2D, title: string, pric
 
 function drawCanteenPlayer(context: CanvasRenderingContext2D, player: { x: number; y: number }): void {
   const prefix = selectedAvatar === 'boy' ? 'boy' : 'canteen-player';
-  drawImage(context, `${prefix}-head.svg`, { x: player.x + 5, y: player.y, w: 42, h: 34 });
-  drawImage(context, `${prefix}-sweater.svg`, { x: player.x + 7, y: player.y + 29, w: 36, h: 23 });
-  drawImage(context, `${prefix}-legs.svg`, { x: player.x + 13, y: player.y + 48, w: 26, h: 20 });
+  const bob = canteenMoving ? Math.sin(canteenWalkTime * Math.PI * 18) * 2.5 : 0;
+  const tilt = canteenMoving ? Math.sin(canteenWalkTime * Math.PI * 18) * 0.04 : 0;
+  const cx = player.x + canteenPlayerSize.w / 2;
+  const cy = player.y + canteenPlayerSize.h / 2 + bob;
+  context.save();
+  context.translate(cx, cy);
+  context.rotate(tilt);
+  if (canteenFacing === 'left') context.scale(-1, 1);
+  drawImage(context, `${prefix}-head.svg`, { x: 5 - canteenPlayerSize.w / 2, y: -canteenPlayerSize.h / 2, w: 42, h: 34 });
+  drawImage(context, `${prefix}-sweater.svg`, { x: 7 - canteenPlayerSize.w / 2, y: 29 - canteenPlayerSize.h / 2, w: 36, h: 23 });
+  drawImage(context, `${prefix}-legs.svg`, { x: 13 - canteenPlayerSize.w / 2, y: 48 - canteenPlayerSize.h / 2, w: 26, h: 20 });
+  context.restore();
   context.save();
   context.fillStyle = '#172b45';
   context.font = '600 12px Inter, ui-sans-serif, system-ui, sans-serif';
@@ -287,14 +327,24 @@ function drawZoneEffects(context: CanvasRenderingContext2D, zone: Zone | null): 
 
 function drawDebug(context: CanvasRenderingContext2D, player: { x: number; y: number }, canteen: boolean): void {
   const blockers = canteen ? canteenObstacles : obstacles;
-  const currentZones: Rect[] = canteen ? canteenShops.map((shop) => shop.interaction) : zones;
+  const currentZones: ReadonlyArray<Rect & { debugLabel?: string }> = canteen ? canteenRoom.zones : zones;
   const size = canteen ? canteenPlayerSize : playerSize;
   context.save();
   context.lineWidth = 2;
   context.strokeStyle = '#ef4444';
   for (const obstacle of blockers) context.strokeRect(obstacle.x, obstacle.y, obstacle.w, obstacle.h);
   context.strokeStyle = '#2563eb';
-  for (const zone of currentZones) context.strokeRect(zone.x, zone.y, zone.w, zone.h);
+  for (const zone of currentZones) {
+    context.strokeRect(zone.x, zone.y, zone.w, zone.h);
+    if (zone.debugLabel) {
+      context.font = '11px ui-monospace, monospace';
+      const labelWidth = context.measureText(zone.debugLabel).width + 8;
+      context.fillStyle = '#ffffff';
+      context.fillRect(zone.x, zone.y - 14, labelWidth, 13);
+      context.fillStyle = '#172b45';
+      context.fillText(zone.debugLabel, zone.x + 4, zone.y - 4);
+    }
+  }
   context.strokeStyle = '#111827';
   context.strokeRect(player.x, player.y, size.w, size.h);
   context.restore();

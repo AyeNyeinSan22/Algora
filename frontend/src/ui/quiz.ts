@@ -5,6 +5,7 @@
 import { ApiError, getMixedQuestions, getQuestions, getTopics, request, submitQuiz } from '../api';
 import type { QuizQuestion, SubmitRequest, SubmitResponse, Topic } from '../types';
 import { closeModal, showModal } from './modal';
+import { playError, playSuccess } from '../game/sound';
 
 export type QuizOptions = {
   /** Called with the student's new points total after a quiz, so the points HUD can refresh. */
@@ -257,8 +258,11 @@ export function startQuiz(options: QuizOptions = {}): void {
       // The points are already saved, so refresh the HUD even if the student closed the modal meanwhile.
       options.onPointsChange?.(result.totalPoints);
       window.dispatchEvent(new CustomEvent('points-changed', { detail: { points: result.totalPoints } }));
+      if (result.correctCount > 0) playSuccess();
+      else playError();
       if (loading.isConnected) showResults(questions, answers, result);
     } catch (err) {
+      playError();
       // Safe to retry: the server never pays a question twice.
       if (loading.isConnected) showError(err, () => { void submit(source, questions, answers); }, 'Try submitting again');
     }

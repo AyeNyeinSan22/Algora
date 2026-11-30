@@ -4,6 +4,7 @@ import { clearAllPlaygroundDrafts } from './data/playgroundStore';
 import { initHome } from './game/home';
 import type { CanteenShop, GameState } from './game/types';
 import { bindUi, updateHud } from './game/ui';
+import { getVolume, isMuted, playError, playSuccess, playUiClick, setVolume, toggleMuted } from './game/sound';
 import type { Item } from './types';
 
 const asset = (name: string): string => `${import.meta.env.BASE_URL}assets/${name}`;
@@ -14,9 +15,21 @@ const state: GameState = { scene: 'home', points: 100, modalOpen: false, seated:
 bindUi(app, state);
 document.addEventListener('click', (event: MouseEvent) => { const btn=(event.target as Element).closest<HTMLButtonElement>('#fullscreen'); if(btn) void document.querySelector<HTMLElement>('#game')?.parentElement?.requestFullscreen(); });
 
+const syncSoundUi = (): void => {
+  const toggle = document.querySelector<HTMLButtonElement>('#sound-toggle');
+  const slider = document.querySelector<HTMLInputElement>('#sound-volume');
+  const muted = isMuted();
+  if (toggle) {
+    toggle.textContent = muted ? 'Muted' : 'Sound On';
+    toggle.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
+    toggle.setAttribute('aria-pressed', String(muted));
+  }
+  if (slider) slider.value = String(muted ? 0 : getVolume());
+};
+
 app.innerHTML = `
   <header class="flex h-20 items-center justify-between border-b border-[#dfe6ee] bg-white px-5 sm:px-8">
-    <div class="flex items-center gap-3"><div class="grid size-10 place-items-center rounded-xl bg-[#eaf2ff] text-xl font-bold text-[#3375cb]">[ ]</div><strong class="text-lg sm:text-2xl">DSA Classroom</strong></div>
+    <div class="flex items-center gap-3"><div class="grid size-10 place-items-center rounded-xl bg-[#eaf2ff] text-xl font-bold text-[#3375cb]">[ ]</div><strong class="text-lg sm:text-2xl">Algora</strong></div>
     <span id="nav-step" class="hidden rounded-full bg-[#eaf2ff] px-4 py-2 text-sm font-semibold tracking-wide text-[#3375cb] sm:inline-flex">WELCOME</span>
     <div id="avatar-selector" class="hidden flex shrink-0 items-center gap-2">
       <span class="hidden text-[11px] font-semibold tracking-wide text-[#61738b] lg:inline">AVATAR</span>
@@ -27,7 +40,7 @@ app.innerHTML = `
         <span class="relative h-10 w-8"><img class="absolute left-2 top-0 h-5 w-5" src="${asset('canteen-player-head.svg')}" alt="" /><img class="absolute left-1 top-4 h-5 w-6" src="${asset('canteen-player-sweater.svg')}" alt="" /><img class="absolute left-2 top-7 h-3 w-5" src="${asset('canteen-player-legs.svg')}" alt="" /></span><span>Girl</span>
       </button>
     </div>
-    <p data-points class="rounded-full bg-[#fff7d7] px-2 py-2 text-xs font-semibold text-[#826018] sm:px-4 sm:text-sm">Points: 100</p>
+    <p data-points class="hidden rounded-full bg-[#fff7d7] px-2 py-2 text-xs font-semibold text-[#826018] sm:px-4 sm:text-sm">Points: 100</p>
     <button id="logout" class="hidden rounded-xl border border-[#dfe6ee] bg-white px-4 py-2 text-sm font-semibold text-[#61738b] hover:bg-[#f7fafc]">Log out</button>
   </header>
   <main>
@@ -35,7 +48,7 @@ app.innerHTML = `
       <div class="rounded-[28px] bg-[#eaf2ff] p-7 sm:p-10">
         <span class="rounded-lg bg-white px-3 py-2 text-xs font-bold tracking-wide text-[#3375cb]">LEARN BY PLAYING</span>
         <h1 class="mt-7 text-4xl font-bold leading-tight sm:text-5xl">Big ideas.<br />Small adventures.</h1>
-        <p class="mt-5 max-w-xl text-lg leading-8 text-[#61738b]">Your next DSA breakthrough starts with a walk around the classroom.</p>
+        <p class="mt-5 max-w-xl text-lg leading-8 text-[#61738b]">Your next adventure starts with a walk around the classroom.</p>
         <div class="mt-8 flex flex-wrap gap-3 text-sm font-semibold">
           <span class="rounded-lg bg-white px-4 py-2 text-[#3375cb]">Explore</span><span class="rounded-lg bg-white px-4 py-2 text-[#b45b1d]">Practice</span><span class="rounded-lg bg-white px-4 py-2 text-[#826018]">Earn rewards</span>
         </div>
@@ -74,14 +87,20 @@ app.innerHTML = `
           <h1 id="scene-title" class="text-3xl font-bold sm:text-4xl">Welcome back, alex.</h1>
           <button id="back-to-classroom" class="hidden shrink-0 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-[#61738b]">← Classroom</button>
         </div>
-        <p id="scene-subtitle" class="mt-2 text-lg text-[#61738b]">Pick a corner. Learn something new.</p>
+        <p id="scene-subtitle" class="mt-2 text-lg text-[#61738b]">Algora Data Structures Classroom</p>
         <div class="mt-6 grid gap-5 min-[1404px]:grid-cols-[minmax(0,960px)_328px] min-[1404px]:justify-center">
           <div class="fixed inset-0 z-40 flex items-center justify-center bg-[#101b2b]">
-            <canvas id="game" tabindex="0" class="block aspect-video rounded-[16px] border border-[#dfe6ee] bg-white shadow-sm" aria-label="Walkable DSA classroom"></canvas>
+            <canvas id="game" tabindex="0" class="block aspect-video rounded-[16px] border border-[#dfe6ee] bg-white shadow-sm" aria-label="Walkable Algora classroom"></canvas>
             <div id="library-labels" class="pointer-events-none absolute inset-0 hidden" aria-label="Library topic progress labels"></div>
             <p id="game-points" class="absolute left-5 top-5 rounded-full bg-[#fff7d7]/95 px-4 py-2 text-sm font-semibold text-[#826018] shadow">Points: 100</p>
-            <button id="fullscreen" class="absolute right-5 top-5 rounded-lg bg-white/90 px-3 py-2 text-sm font-semibold text-[#172b45] shadow">Fullscreen</button>
-            <div id="zone-badge" class="pointer-events-none absolute bottom-8 left-1/2 hidden max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-[#dfe6ee] bg-white px-3 py-2 text-sm font-semibold text-[#172b45] shadow-lg"></div>
+            <div class="absolute right-5 top-5 flex items-center gap-2">
+              <div class="flex items-center gap-2 rounded-lg bg-white/90 px-2.5 py-1.5 text-sm font-semibold text-[#172b45] shadow">
+                <button id="sound-toggle" type="button" class="rounded px-1.5 py-0.5 hover:bg-[#eaf2ff] focus:outline-none focus:ring-2 focus:ring-[#3375cb]" aria-label="Mute sound" aria-pressed="false">Sound On</button>
+                <input id="sound-volume" type="range" min="0" max="100" value="50" class="w-16 cursor-pointer accent-[#3375cb]" aria-label="Sound volume" />
+              </div>
+              <button id="fullscreen" class="rounded-lg bg-white/90 px-3 py-2 text-sm font-semibold text-[#172b45] shadow">Fullscreen</button>
+            </div>
+            <div id="zone-badge" class="pointer-events-none absolute bottom-8 left-1/2 hidden max-w-[calc(100vw-2rem)] -translate-x-1/2 flex items-center gap-2 whitespace-nowrap rounded-xl border border-[#dfe6ee] bg-white px-3 py-2 text-sm font-semibold text-[#172b45] shadow-lg"></div>
           </div>
           <aside id="home-panel" class="rounded-[22px] border border-[#dfe6ee] bg-white p-5 sm:p-6">
             <h2 class="text-xl font-bold">Make your next move</h2>
@@ -108,8 +127,6 @@ app.innerHTML = `
     </section>
   </main>`;
 
-updateHud(state.points);
-
 // The quiz dispatches this after the server has already saved the new balance.
 window.addEventListener('points-changed', (event: Event) => {
   const points = (event as CustomEvent<{ points: number }>).detail.points;
@@ -122,6 +139,18 @@ const loginError = document.querySelector<HTMLElement>('#login-error');
 const enter = document.querySelector<HTMLButtonElement>('#enter');
 const logoutButton = document.querySelector<HTMLButtonElement>('#logout');
 let gameStarted = false;
+
+syncSoundUi();
+document.querySelector<HTMLButtonElement>('#sound-toggle')?.addEventListener('click', () => {
+  const nowMuted = toggleMuted();
+  syncSoundUi();
+  if (!nowMuted) playUiClick();
+});
+document.querySelector<HTMLInputElement>('#sound-volume')?.addEventListener('input', (event: Event) => {
+  const value = Number((event.target as HTMLInputElement).value);
+  setVolume(value);
+  syncSoundUi();
+});
 
 function showLoginError(message: string): void {
   if (!loginError) return;
@@ -146,6 +175,7 @@ function enterClassroom(name: string): void {
   document.querySelector<HTMLElement>('#welcome')!.classList.add('hidden');
   document.querySelector<HTMLElement>('#home')!.classList.remove('hidden');
   document.querySelector<HTMLElement>('#nav-step')!.textContent = 'CLASSROOM';
+  document.querySelector<HTMLElement>('[data-points]')?.classList.remove('hidden');
   logoutButton?.classList.remove('hidden');
   const canvas = document.querySelector<HTMLCanvasElement>('#game');
   const badge = document.querySelector<HTMLElement>('#zone-badge');
@@ -198,6 +228,7 @@ logoutButton?.addEventListener('click', () => {
     wasInCanteen = false;
     clearAllPlaygroundDrafts();
     updateHud(state.points);
+    document.querySelector<HTMLElement>('[data-points]')?.classList.add('hidden');
     renderShop();
     shopMessage('');
     window.dispatchEvent(new CustomEvent('shop-selected', { detail: null }));
@@ -230,7 +261,7 @@ const syncScene = (): void => {
   document.querySelector<HTMLElement>('#nav-step')!.classList.toggle('text-[#3375cb]', !canteen);
   document.querySelector<HTMLElement>('#section-eyebrow')!.textContent = canteen ? 'THE CAMPUS CANTEEN' : 'YOUR LEARNING SPACE';
   document.querySelector<HTMLElement>('#scene-title')!.textContent = canteen ? 'A little market. A well-earned break.' : library ? 'Find a topic and take a seat.' : 'Welcome back, alex.';
-  document.querySelector<HTMLElement>('#scene-subtitle')!.textContent = canteen ? 'Walk to a shop, press E and exchange your quiz points for a treat.' : library ? 'Explore the shelves and study at a table.' : 'Pick a corner. Learn something new.';
+  document.querySelector<HTMLElement>('#scene-subtitle')!.textContent = canteen ? 'Walk to a shop, press E and exchange your quiz points for a treat.' : library ? 'Explore the shelves and study at a table.' : 'Algora Data Structures Classroom';
   document.querySelector<HTMLElement>('#home-panel')!.classList.toggle('hidden', canteen);
   document.querySelector<HTMLElement>('#canteen-panel')!.classList.toggle('hidden', !canteen);
   document.querySelector<HTMLElement>('#back-to-classroom')!.classList.toggle('hidden', !canteen);
@@ -342,8 +373,10 @@ async function buyItemById(item: Item): Promise<void> {
     const result = await buyItem(item.id);
     state.points = result.totalPoints; // the server's new balance is the only source of truth
     updateHud(state.points);
+    playSuccess();
     shopMessage(result.message);
   } catch (err) {
+    playError();
     shopMessage(err instanceof ApiError ? err.message : 'Purchase failed. Try again.', true);
     await refreshPoints();
   } finally {
@@ -352,12 +385,25 @@ async function buyItemById(item: Item): Promise<void> {
   }
 }
 
+/** Pressing E at a counter: bring the server-driven shop panel up and put focus in it. */
+function openShopPanel(): void {
+  shopMessage('');
+  void refreshPoints();
+  void loadShop();
+  document.querySelector<HTMLElement>('#canteen-panel')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  window.setTimeout(() => {
+    const buy = [...document.querySelectorAll<HTMLButtonElement>('#shop-items button')].find((button) => !button.disabled);
+    buy?.focus();
+  }, 250);
+}
+
 window.addEventListener('shop-selected', (event: Event) => {
-  // Walking up to a counter only changes the headline; the price is never read from here.
+  // Only an E press carries a shop; the price is never read from here, only the name.
   selectedShop = (event as CustomEvent<CanteenShop | null>).detail;
   document.querySelector<HTMLElement>('#shop-status')!.textContent = selectedShop ? 'COUNTER NEARBY' : 'A SMALL BREAK, WELL EARNED';
   document.querySelector<HTMLElement>('#shop-title')!.textContent = selectedShop ? selectedShop.name : 'Find your next treat.';
   document.querySelector<HTMLElement>('#shop-instructions')!.textContent = selectedShop
     ? `${selectedShop.item} · pay at the shelf below.`
     : 'Prices come from the server. Buy only what you can afford.';
+  if (selectedShop) openShopPanel();
 });
