@@ -486,59 +486,66 @@ function lessonPage(id: LessonId): HTMLElement | undefined {
     }
     let currentIndex = 0;
 
-    // Stepper header
+    // ── Stepper bar ───────────────────────────────────────────────────────────
     const stepRow = node('div', 'flex items-center gap-2');
-    const stepLabel = node('span', 'flex-1 text-xs font-semibold text-[#61738b]');
-    const prevEx = button('← Prev', 'rounded-lg border border-[#dfe6ee] px-2.5 py-1 text-xs font-semibold text-[#3375cb] disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3375cb]',
+    const prevEx = button('← Prev',
+      'rounded-lg border border-[#dfe6ee] px-3 py-1.5 text-sm font-semibold text-[#3375cb] disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3375cb]',
       () => { if (currentIndex > 0) { currentIndex--; renderExample(); } });
-    const nextEx = button('Next →', 'rounded-lg border border-[#dfe6ee] px-2.5 py-1 text-xs font-semibold text-[#3375cb] disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3375cb]',
+    const nextEx = button('Next →',
+      'rounded-lg border border-[#dfe6ee] px-3 py-1.5 text-sm font-semibold text-[#3375cb] disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3375cb]',
       () => { if (currentIndex < examples.length - 1) { currentIndex++; renderExample(); } });
+    const stepLabel = node('span', 'flex-1 text-center text-sm font-semibold text-[#172b45]');
     stepRow.append(prevEx, stepLabel, nextEx);
     stepRow.setAttribute('role', 'navigation');
     stepRow.setAttribute('aria-label', 'Example navigation');
     panel.append(stepRow);
 
-    // Example card container
+    // ── Example card slot ─────────────────────────────────────────────────────
     const cardSlot = node('div', '');
     panel.append(cardSlot);
 
     function renderExample(): void {
       const example = examples[currentIndex];
       if (!example) return;
-      stepLabel.textContent = `Example ${currentIndex + 1} of ${examples.length}: ${example.title}`;
+      stepLabel.textContent = `Example ${currentIndex + 1} of ${examples.length}`;
       prevEx.disabled = currentIndex === 0;
       nextEx.disabled = currentIndex === examples.length - 1;
 
-      // Two-column card from lg:
-      const card = node('article', 'rounded-xl border border-[#dfe6ee] p-3 lg:grid lg:grid-cols-2 lg:gap-4');
+      const card = node('article', 'space-y-4 rounded-xl border border-[#dfe6ee] bg-white p-4');
 
-      // Left column: title, what_to_notice, editor+buttons
-      const left = node('div', 'space-y-2');
-      left.append(node('p', 'text-xs leading-5 text-[#61738b]', example.what_to_notice));
-      left.append(codeBox({
+      // Title
+      card.append(node('h4', 'text-base font-bold text-[#172b45]', example.title));
+
+      // What to notice — callout style
+      const notice = node('p', 'rounded-lg bg-[#eaf2ff] px-3 py-2 text-sm leading-6 text-[#172b45]');
+      notice.textContent = example.what_to_notice;
+      card.append(notice);
+
+      // Full-width code editor + output
+      card.append(codeBox({
         code: example.code,
         expectedOutput: example.expected_output,
-        ...(lesson.topic_slug ? {} : {}),
       }));
-      left.append(openInPlayground(lesson.topic_slug, example.code));
-      card.append(left);
 
-      // Right column: Why this output
-      const right = node('div', 'mt-3 space-y-2 lg:mt-0');
-      right.append(node('h5', 'text-xs font-bold uppercase tracking-wide text-[#172b45]', 'Why this output'));
+      // Open in Playground
+      card.append(openInPlayground(lesson.topic_slug, example.code));
+
+      // ── Why this output ───────────────────────────────────────────────────
+      const whySection = node('div', 'space-y-2');
+      whySection.append(node('h5', 'text-sm font-bold text-[#172b45]', 'Why this output'));
       for (const item of example.output_explanation) {
-        // Compact row: code + reason side-by-side from sm:, stacked on xs
-        const row = node('div', 'rounded-lg bg-[#f7fafc] p-2');
-        const inner = node('div', 'flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-3');
-        const codeSpan = node('code', 'shrink-0 overflow-x-auto font-mono text-xs text-[#172b45]');
-        codeSpan.textContent = item.shows;
-        const reasonSpan = node('p', 'text-xs leading-5 text-[#61738b]');
-        reasonSpan.textContent = item.why;
-        inner.append(codeSpan, reasonSpan);
-        row.append(inner);
-        right.append(row);
+        const row = node('div', 'rounded-lg border border-[#dfe6ee] bg-[#f7fafc] p-3 space-y-1');
+        // Output line in its own pre block
+        const codePre = node('pre', 'overflow-x-auto rounded bg-[#101b2b] px-3 py-1.5 font-mono text-xs text-[#eaf2ff]');
+        codePre.textContent = item.shows;
+        row.append(codePre);
+        // Reason below — clearly separated
+        const reason = node('p', 'text-sm leading-6 text-[#61738b]');
+        reason.textContent = item.why;
+        row.append(reason);
+        whySection.append(row);
       }
-      card.append(right);
+      card.append(whySection);
 
       cardSlot.replaceChildren(card);
     }
@@ -546,6 +553,7 @@ function lessonPage(id: LessonId): HTMLElement | undefined {
     renderExample();
     return panel;
   }
+
 
   // ── Tab: Summary ───────────────────────────────────────────────────────────
   function buildSummaryPanel(): HTMLElement {
