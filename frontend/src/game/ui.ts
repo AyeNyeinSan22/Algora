@@ -24,22 +24,37 @@ export function showModal(title: string, content: HTMLElement, options: ModalOpt
   modalRoot.className = 'fixed inset-0 z-50 flex items-center justify-center bg-[#172b45]/45 p-4 opacity-0 transition-opacity duration-200 motion-reduce:transition-none';
   modalRoot.setAttribute('role', 'presentation');
   const card = document.createElement('section');
-  card.className = options.size === 'large'
-    ? 'max-h-[92vh] w-full max-w-[min(96vw,1180px)] overflow-y-auto rounded-2xl border border-[#dfe6ee] bg-white p-4 shadow-2xl sm:p-6 lg:p-8'
+  const isLarge = options.size === 'large';
+  card.className = isLarge
+    ? 'flex max-h-[90vh] w-full max-w-[min(96vw,1180px)] flex-col overflow-hidden rounded-2xl border border-[#dfe6ee] bg-white p-4 shadow-2xl sm:p-6'
     : 'w-full max-w-[min(90vw,900px)] rounded-2xl border border-[#dfe6ee] bg-white p-7 shadow-2xl';
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-modal', 'true');
   card.tabIndex = -1;
+  const header = document.createElement('div');
+  header.className = 'flex shrink-0 items-center justify-between gap-3';
   const heading = document.createElement('h2');
-  heading.className = 'text-2xl font-bold text-[#172b45]';
+  heading.className = isLarge ? 'text-xl font-bold text-[#172b45] sm:text-2xl' : 'text-2xl font-bold text-[#172b45]';
   heading.textContent = title;
-  content.classList.add('mt-3', 'text-base', 'lg:text-lg', 'xl:text-xl', 'leading-7', 'text-[#61738b]');
-  if (options.size === 'large') content.classList.add('max-h-[68vh]', 'overflow-y-auto', 'pr-1');
-  const close = document.createElement('button');
-  close.className = 'mt-6 rounded-xl bg-[#3375cb] px-5 py-3 font-semibold text-white hover:bg-[#2865b2]';
-  close.textContent = 'Close';
-  close.addEventListener('click', () => closeModal());
-  card.append(heading, content, close);
+  header.append(heading);
+  if (isLarge) {
+    const closeX = document.createElement('button');
+    closeX.type = 'button';
+    closeX.className = 'shrink-0 rounded-lg p-1.5 text-xl leading-none text-[#61738b] hover:bg-[#f7fafc] hover:text-[#172b45] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3375cb]';
+    closeX.setAttribute('aria-label', 'Close');
+    closeX.textContent = '×';
+    closeX.addEventListener('click', () => closeModal());
+    header.append(closeX);
+    content.classList.add('mt-2', 'flex', 'min-h-0', 'flex-1', 'flex-col', 'text-base', 'leading-6', 'text-[#61738b]');
+    card.append(header, content);
+  } else {
+    content.classList.add('mt-3', 'text-base', 'lg:text-lg', 'xl:text-xl', 'leading-7', 'text-[#61738b]');
+    const close = document.createElement('button');
+    close.className = 'mt-6 rounded-xl bg-[#3375cb] px-5 py-3 font-semibold text-white hover:bg-[#2865b2]';
+    close.textContent = 'Close';
+    close.addEventListener('click', () => closeModal());
+    card.append(header, content, close);
+  }
   modalRoot.append(card);
   modalRoot.addEventListener('click', (event) => {
     if (event.target === modalRoot) closeModal();

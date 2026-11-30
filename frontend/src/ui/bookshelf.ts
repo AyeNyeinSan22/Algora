@@ -176,7 +176,7 @@ export function createLibrarySearch(onSelect: (suggestion: LibrarySuggestion) =>
 }
 
 function crumbs(items: string[]): HTMLElement {
-  const row = node('nav', 'mb-3 flex flex-wrap items-center gap-2 text-xs font-medium text-[#61738b] lg:text-sm');
+  const row = node('nav', 'flex flex-wrap items-center gap-1.5 text-xs font-medium text-[#61738b]');
   row.setAttribute('aria-label', 'Breadcrumb');
   items.forEach((item, index) => {
     if (index) row.append(node('span', 'text-[#9aa8b8]', '›'));
@@ -189,10 +189,10 @@ function progressHeader(topicSlug: string): HTMLElement {
   const topic = topicBySlug(topicSlug);
   if (!topic) return node('div');
   const data = topicProgress(topicSlug);
-  const wrap = node('div', 'mb-5');
-  wrap.append(node('p', 'text-sm leading-6 text-[#61738b] lg:text-base', topic.description));
-  const meterRow = node('div', 'mt-3 flex items-center gap-3');
-  const meter = node('div', 'h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[#eaf2ff]');
+  const wrap = node('div', 'space-y-1');
+  wrap.append(node('p', 'text-xs leading-5 text-[#61738b]', topic.description));
+  const meterRow = node('div', 'flex items-center gap-3');
+  const meter = node('div', 'h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[#eaf2ff]');
   const fill = node('div', 'h-full rounded-full bg-[#3375cb] transition-[width]');
   fill.style.width = `${data.percent}%`;
   meter.append(fill);
@@ -200,13 +200,13 @@ function progressHeader(topicSlug: string): HTMLElement {
   meter.setAttribute('aria-valuenow', String(data.percent));
   meter.setAttribute('aria-valuemin', '0');
   meter.setAttribute('aria-valuemax', '100');
-  meterRow.append(meter, node('span', 'shrink-0 text-sm font-semibold text-[#172b45]', `${data.read}/${data.total}`));
+  meterRow.append(meter, node('span', 'shrink-0 text-xs font-semibold text-[#172b45]', `${data.read}/${data.total}`));
   wrap.append(meterRow);
   return wrap;
 }
 
 function pickerPage(): HTMLElement {
-  const content = node('div', 'space-y-4');
+  const content = node('div', 'min-h-0 flex-1 overflow-y-auto space-y-4 pr-1');
   content.append(crumbs(['Library']));
   const search = createLibrarySearch(selectSuggestion);
   search.classList.remove('pointer-events-auto', 'w-64', 'max-w-[min(70vw,24rem)]', 'border', 'bg-white/95', 'p-2', 'shadow-lg');
@@ -224,10 +224,39 @@ function pickerPage(): HTMLElement {
 }
 
 function topicTab(slug: string, tab: 'lessons' | 'toolbox' | 'playground', selected: 'lessons' | 'toolbox' | 'playground'): HTMLButtonElement {
-  const value = button(tab === 'playground' ? 'Playground' : tab === 'toolbox' ? 'Toolbox' : 'Lessons', `rounded-t-lg px-4 py-2 text-sm font-semibold ${selected === tab ? 'border-b-2 border-[#3375cb] text-[#3375cb]' : 'text-[#61738b]'}`, () => push({ view: 'topic', topicSlug: slug, tab }));
+  const isSelected = selected === tab;
+  const value = button(
+    tab === 'playground' ? 'Playground' : tab === 'toolbox' ? 'Toolbox' : 'Lessons',
+    `border-b-2 px-4 py-2 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3375cb] ${isSelected ? 'border-[#3375cb] text-[#3375cb]' : 'border-transparent text-[#61738b] hover:text-[#172b45]'}`,
+    () => push({ view: 'topic', topicSlug: slug, tab }),
+  );
   value.dataset.topicTab = tab;
-  value.setAttribute('aria-pressed', String(selected === tab));
+  value.setAttribute('role', 'tab');
+  value.setAttribute('aria-selected', String(isSelected));
+  value.tabIndex = isSelected ? 0 : -1;
   return value;
+}
+
+function bindTablistArrows(tablist: HTMLElement): void {
+  tablist.addEventListener('keydown', (event: KeyboardEvent) => {
+    const tabs = [...tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const current = document.activeElement as HTMLButtonElement | null;
+    const index = current ? tabs.indexOf(current) : -1;
+    if (index === -1) return;
+    let next = -1;
+    if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+    else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = tabs.length - 1;
+    if (next === -1) return;
+    event.preventDefault();
+    const targetTab = tabs[next];
+    const targetName = targetTab.dataset.topicTab;
+    targetTab.click();
+    if (targetName) {
+      window.requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`[data-topic-tab="${targetName}"]`)?.focus({ preventScroll: true }));
+    }
+  });
 }
 
 function openInPlayground(slug: string, code: string): HTMLElement {
@@ -256,36 +285,46 @@ function openInPlayground(slug: string, code: string): HTMLElement {
 function topicPage(slug: string, tab: 'lessons' | 'toolbox' | 'playground'): HTMLElement | undefined {
   const topic = topicBySlug(slug);
   if (!topic) return undefined;
-  const content = node('div', 'space-y-4');
-  content.append(crumbs(breadcrumb(slug)), progressHeader(slug));
-  const tabs = node('div', 'flex flex-wrap gap-2 border-b border-[#dfe6ee]');
-  tabs.append(topicTab(slug, 'lessons', tab), topicTab(slug, 'toolbox', tab), topicTab(slug, 'playground', tab));
-  content.append(tabs);
+  const content = node('div', 'flex min-h-0 flex-1 flex-col');
+  const header = node('div', 'shrink-0 space-y-1.5 pb-0');
+  header.append(crumbs(breadcrumb(slug)), progressHeader(slug));
+  const tabBar = node('div', 'mt-2 flex gap-0 border-b border-[#dfe6ee]');
+  tabBar.setAttribute('role', 'tablist');
+  tabBar.append(topicTab(slug, 'lessons', tab), topicTab(slug, 'toolbox', tab), topicTab(slug, 'playground', tab));
+  bindTablistArrows(tabBar);
+  header.append(tabBar);
 
+  const body = node('div', 'min-h-0 flex-1 overflow-y-auto pt-3 pr-1');
   if (tab === 'playground') {
-    content.append(playground({ topicSlug: slug, ...(topic.methods_setup_code ? { setupCode: topic.methods_setup_code } : {}) }));
+    body.append(playground({ topicSlug: slug, ...(topic.methods_setup_code ? { setupCode: topic.methods_setup_code } : {}) }));
   } else if (tab === 'lessons') {
-    const list = node('div', 'space-y-3');
+    const list = node('div', 'space-y-2');
     for (const lesson of lessonsForTopic(slug).toArray()) {
       const id = idForLesson(lesson);
-      const card = node('article', 'rounded-xl border border-[#dfe6ee] bg-[#f7fafc] p-4');
-      const head = node('div', 'flex flex-wrap items-start justify-between gap-3');
-      const title = node('h3', 'text-base font-semibold text-[#172b45] lg:text-lg', lesson.title);
-      const badges = node('div', 'flex flex-wrap items-center gap-2');
-      badges.append(node('span', 'rounded-full bg-[#fff7d7] px-2 py-1 text-xs font-semibold text-[#826018]', lesson.difficulty));
-      if (progress.isDone(slug, id)) badges.append(node('span', 'rounded-full bg-[#eaf6ef] px-2 py-1 text-xs font-semibold text-[#238265]', '✓ Done'));
-      head.append(title, badges);
-      card.append(head, node('p', 'mt-2 text-sm leading-6 text-[#61738b] lg:text-base', lesson.summary));
-      card.append(button('Open lesson', 'mt-3 rounded-lg bg-[#3375cb] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2865b2]', () => openLesson(id)));
+      // Card: flex-row on lg (title+difficulty left, Open right), stacked on small
+      const card = node('article', 'flex flex-col gap-1.5 rounded-xl border border-[#dfe6ee] bg-[#f7fafc] p-3');
+      const topRow = node('div', 'flex flex-wrap items-start gap-2');
+      const info = node('div', 'min-w-0 flex-1');
+      const titleRow = node('div', 'flex flex-wrap items-center gap-2');
+      titleRow.append(node('h3', 'text-sm font-semibold text-[#172b45]', lesson.title));
+      titleRow.append(node('span', 'rounded-full bg-[#fff7d7] px-2 py-0.5 text-xs font-semibold text-[#826018]', lesson.difficulty));
+      if (progress.isDone(slug, id)) titleRow.append(node('span', 'rounded-full bg-[#eaf6ef] px-2 py-0.5 text-xs font-semibold text-[#238265]', '✓ Done'));
+      info.append(titleRow, node('p', 'mt-0.5 text-xs leading-5 text-[#61738b]', lesson.summary));
+      topRow.append(info);
+      // Open button: on lg sit beside (shrink-0), on small goes below
+      const openBtn = button('Open lesson', 'shrink-0 rounded-lg bg-[#3375cb] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2865b2] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3375cb] hidden lg:block', () => openLesson(id));
+      const openBtnSm = button('Open lesson', 'w-full rounded-lg bg-[#3375cb] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2865b2] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3375cb] lg:hidden', () => openLesson(id));
+      topRow.append(openBtn);
+      card.append(topRow, openBtnSm);
       list.append(card);
     }
-    content.append(list);
+    body.append(list);
   } else {
     if (topic.methods_setup_code) {
-      const details = node('details', 'rounded-xl border border-[#dfe6ee] p-4');
-      details.append(node('summary', 'cursor-pointer font-semibold text-[#172b45]', 'Starter code'));
+      const details = node('details', 'rounded-xl border border-[#dfe6ee] p-3');
+      details.append(node('summary', 'cursor-pointer text-sm font-semibold text-[#172b45]', 'Starter code'));
       details.append(codeBlock(topic.methods_setup_code));
-      content.append(details);
+      body.append(details);
     }
     const cards = node('div', 'grid gap-3 xl:grid-cols-2');
     for (const method of topic.useful_methods) {
@@ -305,16 +344,16 @@ function topicPage(slug: string, tab: 'lessons' | 'toolbox' | 'playground'): HTM
       card.append(node('p', 'mt-1 text-sm leading-6 text-[#61738b]', method.tip));
       cards.append(card);
     }
-    content.append(cards);
+    body.append(cards);
   }
-  content.append(button('Back', 'rounded-lg border border-[#dfe6ee] px-4 py-2 text-sm font-semibold text-[#61738b] hover:bg-[#f7fafc]', back));
+  content.append(header, body);
   return content;
 }
 
 function lessonPage(id: LessonId): HTMLElement | undefined {
   const lesson = lessonById(id);
   if (!lesson) return undefined;
-  const content = node('div', 'space-y-6');
+  const content = node('div', 'min-h-0 flex-1 overflow-y-auto space-y-6 pr-1');
   content.append(crumbs(breadcrumb(id)), node('p', 'text-sm leading-6 text-[#61738b] lg:text-base', lesson.summary));
 
   const what = section('What is it');
