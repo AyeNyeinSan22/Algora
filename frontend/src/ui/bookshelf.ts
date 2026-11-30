@@ -4,6 +4,11 @@ import { searchLibrary, type LibrarySuggestion } from '../data/searchLibrary';
 import { Stack } from '../ds/Stack';
 import { codeBox } from './codeBox';
 import { arrayVisualizer } from './arrayVisualizer';
+import { linkedListsVisualizer } from './linkedListsVisualizer';
+import { stackVisualizer } from './stackVisualizer';
+import { queueVisualizer } from './queueVisualizer';
+import { treesVisualizer } from './treesVisualizer';
+import { searchSortVisualizer } from './searchSortVisualizer';
 import { playground } from './playground';
 import { PLAYGROUND_STARTERS } from '../data/playgroundStarters';
 import { getPlaygroundDraft, setPlaygroundDraft } from '../data/playgroundStore';
@@ -12,6 +17,16 @@ import { closeModal, showModal } from '../game/ui';
 import { isGuestSession } from '../session';
 
 export type NavState = { view: 'picker' | 'topic' | 'lesson'; topicSlug?: string; lessonId?: string; tab?: 'lessons' | 'toolbox' | 'playground' };
+
+function topicVisualizer(slug: string): HTMLElement | undefined {
+  if (slug === 'arrays') return arrayVisualizer();
+  if (slug === 'linked-lists') return linkedListsVisualizer();
+  if (slug === 'stack') return stackVisualizer();
+  if (slug === 'queue') return queueVisualizer();
+  if (slug === 'trees') return treesVisualizer();
+  if (slug === 'searching-sorting') return searchSortVisualizer();
+  return undefined;
+}
 
 const navigation = new Stack<NavState>();
 let returnFocus: HTMLElement | null = null;
@@ -485,7 +500,8 @@ function lessonPage(id: LessonId): HTMLElement | undefined {
   // ── Tab: Examples ──────────────────────────────────────────────────────────
   function buildExamplesPanel(): HTMLElement {
     const panel = node('div', 'space-y-3');
-    if (lesson.topic_slug === 'arrays') panel.append(arrayVisualizer());
+    const viz = topicVisualizer(lesson.topic_slug);
+    if (viz) panel.append(viz);
     const examples = lesson.examples;
     if (!examples.length) {
       panel.append(node('p', 'text-sm text-[#61738b]', 'No examples.'));
