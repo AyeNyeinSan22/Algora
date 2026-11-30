@@ -122,7 +122,7 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
     const delta = previous === 0 ? 0 : Math.min((time - previous) / 1000, 0.05);
     previous = time;
     if (state.scene !== lastScene) {
-      const start = state.scene === 'canteen' ? canteenPlayerStart : playerStart;
+      const start = state.scene === 'canteen' ? { x: canteenPlayerStart.x + 86, y: canteenPlayerStart.y } : playerStart;
       player.x = start.x;
       player.y = start.y;
       lastScene = state.scene;
@@ -247,15 +247,16 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
   function updateCanteenQueue(delta: number, player: { x: number; y: number }): void {
     arrivalTimer -= delta;
     if (arrivalTimer <= 0) {
-      if (queueCount() < 6) {
+      const botCapacity = playerQueued ? 6 : 5;
+      if (queue.size < botCapacity) {
         const bot = makeBot();
         if (queue.enqueue(bot)) { queueLine.push(bot); announceQueue(); }
       }
       arrivalTimer = 1.8 + Math.random() * 2.6;
     }
-    serviceTimer += delta;
-    if (serviceTimer >= 1.4) {
-      serviceTimer %= 1.4;
+    if (playerQueued || playerAtCounter) serviceTimer += delta;
+    if ((playerQueued || playerAtCounter) && serviceTimer >= 1.2) {
+      serviceTimer %= 1.2;
       const served = queue.dequeue();
       if (served) {
         queueLine.shift();
@@ -271,7 +272,7 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
         announceQueue();
       }
     }
-    departingBots = departingBots.filter((bot) => { bot.time += delta; return bot.time < 0.8; });
+    departingBots = departingBots.filter((bot) => { bot.time += delta; return bot.time < 1.25; });
     queueLine.forEach((customer, index) => {
       if (customer.kind === 'bot') {
         customer.speechTimer -= delta;
@@ -295,7 +296,7 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
   }
 
   function queuePosition(index: number): { x: number; y: number } {
-    return { x: queueShop.x + queueShop.w / 2, y: 315 + index * 38 };
+    return { x: queueShop.x + queueShop.w / 2, y: 334 + index * 38 };
   }
 }
 
@@ -364,7 +365,7 @@ function drawCanteen(context: CanvasRenderingContext2D, player: { x: number; y: 
   line.forEach((customer, index) => {
     const customerIndex = index + (playerAtCounter ? 1 : 0);
     const slotX = queueShop.x + queueShop.w / 2;
-    const slotY = 315 + customerIndex * 38;
+    const slotY = 334 + customerIndex * 38;
     if (customer.kind === 'bot') {
       drawAvatar(context, customer.avatarId, 'down', slotX - 19, slotY - 46, 38, 48);
       drawSpeechBubble(context, customer.line, slotX, slotY - 55);
@@ -372,9 +373,9 @@ function drawCanteen(context: CanvasRenderingContext2D, player: { x: number; y: 
   });
   departing.forEach(({ customer, time }) => {
     context.save();
-    context.globalAlpha = Math.max(0, 1 - time / 0.8);
-    const slotX = queueShop.x + queueShop.w / 2 + (reduceMotion ? 0 : time * 105);
-    drawAvatar(context, customer.avatarId, 'right', slotX - 19, 269, 38, 48, { moving: !reduceMotion, time });
+    context.globalAlpha = Math.max(0, 1 - time / 1.25);
+    const slotX = queueShop.x + queueShop.w / 2 + (reduceMotion ? 0 : time * 115);
+    drawAvatar(context, customer.avatarId, 'right', slotX - 19, 288, 38, 48, { moving: !reduceMotion, time });
     context.restore();
   });
   drawCanteenPlayer(context, player, state, Boolean(seatedAt), heldSnack);
