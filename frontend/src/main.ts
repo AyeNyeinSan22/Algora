@@ -81,7 +81,7 @@ app.innerHTML = `
             <div id="library-labels" class="pointer-events-none absolute inset-0 hidden" aria-label="Library topic progress labels"></div>
             <p id="game-points" class="absolute left-5 top-5 rounded-full bg-[#fff7d7]/95 px-4 py-2 text-sm font-semibold text-[#826018] shadow">Points: 100</p>
             <button id="fullscreen" class="absolute right-5 top-5 rounded-lg bg-white/90 px-3 py-2 text-sm font-semibold text-[#172b45] shadow">Fullscreen</button>
-            <div id="zone-badge" class="pointer-events-none absolute bottom-8 left-1/2 hidden max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-[#dfe6ee] bg-white px-3 py-2 text-sm font-semibold text-[#172b45] shadow-lg"></div>
+            <div id="zone-badge" class="pointer-events-none absolute bottom-8 left-1/2 hidden max-w-[calc(100vw-2rem)] -translate-x-1/2 flex items-center gap-2 whitespace-nowrap rounded-xl border border-[#dfe6ee] bg-white px-3 py-2 text-sm font-semibold text-[#172b45] shadow-lg"></div>
           </div>
           <aside id="home-panel" class="rounded-[22px] border border-[#dfe6ee] bg-white p-5 sm:p-6">
             <h2 class="text-xl font-bold">Make your next move</h2>
@@ -352,12 +352,25 @@ async function buyItemById(item: Item): Promise<void> {
   }
 }
 
+/** Pressing E at a counter: bring the server-driven shop panel up and put focus in it. */
+function openShopPanel(): void {
+  shopMessage('');
+  void refreshPoints();
+  void loadShop();
+  document.querySelector<HTMLElement>('#canteen-panel')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  window.setTimeout(() => {
+    const buy = [...document.querySelectorAll<HTMLButtonElement>('#shop-items button')].find((button) => !button.disabled);
+    buy?.focus();
+  }, 250);
+}
+
 window.addEventListener('shop-selected', (event: Event) => {
-  // Walking up to a counter only changes the headline; the price is never read from here.
+  // Only an E press carries a shop; the price is never read from here, only the name.
   selectedShop = (event as CustomEvent<CanteenShop | null>).detail;
   document.querySelector<HTMLElement>('#shop-status')!.textContent = selectedShop ? 'COUNTER NEARBY' : 'A SMALL BREAK, WELL EARNED';
   document.querySelector<HTMLElement>('#shop-title')!.textContent = selectedShop ? selectedShop.name : 'Find your next treat.';
   document.querySelector<HTMLElement>('#shop-instructions')!.textContent = selectedShop
     ? `${selectedShop.item} · pay at the shelf below.`
     : 'Prices come from the server. Buy only what you can afford.';
+  if (selectedShop) openShopPanel();
 });
