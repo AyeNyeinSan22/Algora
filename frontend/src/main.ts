@@ -1,9 +1,10 @@
 import './style.css';
-import { ApiError, getMe, login as apiLogin, logout as apiLogout } from './api';
+import { ApiError, buyItem, getItems, getMe, getPoints, login as apiLogin, logout as apiLogout } from './api';
 import { clearAllPlaygroundDrafts } from './data/playgroundStore';
 import { initHome } from './game/home';
 import type { CanteenShop, GameState } from './game/types';
 import { bindUi, updateHud } from './game/ui';
+import type { Item } from './types';
 
 const asset = (name: string): string => `${import.meta.env.BASE_URL}assets/${name}`;
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -94,14 +95,9 @@ app.innerHTML = `
           <aside id="canteen-panel" class="hidden rounded-[22px] border border-[#dfe6ee] bg-white p-5 sm:p-6">
             <p id="shop-status" class="rounded-[10px] bg-[#fff7d7] px-3 py-2 text-[11px] font-bold tracking-wide text-[#826018]">A SMALL BREAK, WELL EARNED</p>
             <h2 id="shop-title" class="mt-4 text-2xl font-bold">Find your next treat.</h2>
-            <p id="shop-instructions" class="mt-2 text-sm leading-6 text-[#61738b]">Walk to a counter.<br />Press E to trade points.</p>
-            <div class="mt-5 space-y-3">
-              <article data-shop-id="juice" class="flex min-h-24 items-center gap-3 rounded-[14px] bg-[#eaf6ef] p-3"><img class="size-14 object-contain" src="${asset('juice.svg')}" alt="Orange juice" /><div><h3 class="font-semibold">Juice bar</h3><p class="text-xs text-[#61738b]">Orange juice</p><b class="text-sm text-[#826018]">30 points</b></div></article>
-              <article data-shop-id="sandwich" class="flex min-h-24 items-center gap-3 rounded-[14px] bg-[#fff1e7] p-3"><img class="size-14 object-contain" src="${asset('sandwich.svg')}" alt="Toasted sandwich" /><div><h3 class="font-semibold">Sandwich stall</h3><p class="text-xs text-[#61738b]">Toasted sandwich</p><b class="text-sm text-[#826018]">60 points</b></div></article>
-              <article data-shop-id="cookies" class="flex min-h-24 items-center gap-3 rounded-[14px] bg-[#fff7d7] p-3"><img class="size-14 object-contain" src="${asset('cookies.svg')}" alt="Cookies" /><div><h3 class="font-semibold">Cookie cart</h3><p class="text-xs text-[#61738b]">Cookies</p><b class="text-sm text-[#826018]">120 points</b></div></article>
-            </div>
-            <p id="exchange-summary" class="mt-4 hidden rounded-xl bg-[#f7fafc] p-3 text-sm leading-6 text-[#61738b]"></p>
-            <button id="exchange-action" class="mt-4 hidden w-full rounded-xl bg-[#826018] px-4 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"></button>
+            <p id="shop-instructions" class="mt-2 text-sm leading-6 text-[#61738b]">Prices come from the server. Buy only what you can afford.</p>
+            <div id="shop-items" class="mt-5 space-y-3"></div>
+            <p id="shop-message" class="mt-4 hidden rounded-xl bg-[#f7fafc] p-3 text-sm leading-6 text-[#61738b]" role="status"></p>
             <button id="back-classroom" class="mt-3 w-full rounded-xl px-4 py-2 text-sm font-semibold text-[#61738b] hover:bg-[#f7fafc]">Back to classroom</button>
           </aside>
         </div>
@@ -113,6 +109,14 @@ app.innerHTML = `
   </main>`;
 
 updateHud(state.points);
+
+// The quiz dispatches this after the server has already saved the new balance.
+window.addEventListener('points-changed', (event: Event) => {
+  const points = (event as CustomEvent<{ points: number }>).detail.points;
+  state.points = points;
+  updateHud(state.points);
+  renderShop(); // the canteen's Buy buttons depend on the balance
+});
 
 const loginError = document.querySelector<HTMLElement>('#login-error');
 const enter = document.querySelector<HTMLButtonElement>('#enter');
@@ -190,9 +194,12 @@ logoutButton?.addEventListener('click', () => {
     state.modalOpen = false;
     state.seated = false;
     selectedShop = null;
-    rewardCollected = false;
+    shopItems = [];
+    wasInCanteen = false;
     clearAllPlaygroundDrafts();
     updateHud(state.points);
+    renderShop();
+    shopMessage('');
     window.dispatchEvent(new CustomEvent('shop-selected', { detail: null }));
     document.querySelector<HTMLElement>('#home')!.classList.add('hidden');
     document.querySelector<HTMLElement>('#welcome')!.classList.remove('hidden');
@@ -203,8 +210,19 @@ logoutButton?.addEventListener('click', () => {
   })();
 });
 
+let wasInCanteen = false;
+
 const syncScene = (): void => {
   const canteen = state.scene === 'canteen'; const library = state.scene === 'library';
+  if (canteen && !wasInCanteen) {
+    // Entering the canteen: pull the balance and the menu from the server before drawing.
+    wasInCanteen = true;
+    shopMessage('');
+    void refreshPoints();
+    void loadShop();
+  } else if (!canteen) {
+    wasInCanteen = false;
+  }
   document.querySelector<HTMLElement>('#nav-step')!.textContent = canteen ? 'CANTEEN' : library ? 'LIBRARY' : 'CLASSROOM';
   document.querySelector<HTMLElement>('#nav-step')!.classList.toggle('bg-[#fff7d7]', canteen);
   document.querySelector<HTMLElement>('#nav-step')!.classList.toggle('text-[#826018]', canteen);
@@ -249,51 +267,97 @@ document.querySelectorAll<HTMLButtonElement>('[data-avatar]').forEach((button) =
 });
 
 let selectedShop: CanteenShop | null = null;
-let rewardCollected = false;
+let shopItems: Item[] = [];
+let buying = false;
+
+function shopMessage(text: string, isError = false): void {
+  const element = document.querySelector<HTMLElement>('#shop-message');
+  if (!element) return;
+  element.textContent = text;
+  element.classList.toggle('hidden', !text);
+  element.classList.toggle('bg-[#fdecec]', isError);
+  element.classList.toggle('text-[#b42318]', isError);
+  element.classList.toggle('font-semibold', isError);
+  element.classList.toggle('bg-[#f7fafc]', !isError);
+  element.classList.toggle('text-[#61738b]', !isError);
+}
+
+/** Rebuild the menu from the server's items and prices. Buy is disabled when unaffordable. */
+function renderShop(): void {
+  const list = document.querySelector<HTMLElement>('#shop-items');
+  if (!list) return;
+  list.replaceChildren();
+  for (const item of shopItems) {
+    const affordable = state.points >= item.cost;
+    const row = document.createElement('div');
+    row.className = 'flex items-center justify-between gap-3 rounded-[14px] bg-[#f7fafc] p-3';
+
+    const info = document.createElement('div');
+    const name = document.createElement('h3');
+    name.className = 'font-semibold';
+    name.textContent = item.name;
+    const cost = document.createElement('p');
+    cost.className = 'text-xs text-[#61738b]';
+    cost.textContent = `${item.cost} points`;
+    info.append(name, cost);
+
+    const buy = document.createElement('button');
+    buy.type = 'button';
+    buy.textContent = affordable ? 'Buy' : 'Not enough points';
+    buy.disabled = !affordable || buying;
+    buy.className =
+      'shrink-0 rounded-lg bg-[#826018] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50';
+    buy.addEventListener('click', () => { void buyItemById(item); });
+
+    row.append(info, buy);
+    list.append(row);
+  }
+}
+
+async function refreshPoints(): Promise<void> {
+  try {
+    const { points } = await getPoints();
+    state.points = points;
+    updateHud(state.points);
+    renderShop();
+  } catch {
+    // Keep the last known value; the server will correct it on the next successful call.
+  }
+}
+
+async function loadShop(): Promise<void> {
+  try {
+    shopItems = await getItems();
+    renderShop();
+  } catch (err) {
+    shopMessage(err instanceof ApiError ? err.message : 'Could not load the menu. Is the server running?', true);
+  }
+}
+
+async function buyItemById(item: Item): Promise<void> {
+  if (buying) return;
+  buying = true;
+  renderShop();
+  try {
+    const result = await buyItem(item.id);
+    state.points = result.totalPoints; // the server's new balance is the only source of truth
+    updateHud(state.points);
+    shopMessage(result.message);
+  } catch (err) {
+    shopMessage(err instanceof ApiError ? err.message : 'Purchase failed. Try again.', true);
+    await refreshPoints();
+  } finally {
+    buying = false;
+    renderShop();
+  }
+}
+
 window.addEventListener('shop-selected', (event: Event) => {
+  // Walking up to a counter only changes the headline; the price is never read from here.
   selectedShop = (event as CustomEvent<CanteenShop | null>).detail;
-  rewardCollected = false;
   document.querySelector<HTMLElement>('#shop-status')!.textContent = selectedShop ? 'COUNTER NEARBY' : 'A SMALL BREAK, WELL EARNED';
   document.querySelector<HTMLElement>('#shop-title')!.textContent = selectedShop ? selectedShop.name : 'Find your next treat.';
-  document.querySelector<HTMLElement>('#shop-instructions')!.textContent = selectedShop ? selectedShop.item : 'Walk to a counter. Press E to trade points.';
-  document.querySelectorAll<HTMLElement>('[data-shop-id]').forEach((card) => {
-    card.classList.toggle('ring-2', card.dataset.shopId === selectedShop?.id);
-    card.classList.toggle('ring-[#826018]', card.dataset.shopId === selectedShop?.id);
-  });
-  const summary = document.querySelector<HTMLElement>('#exchange-summary')!;
-  const action = document.querySelector<HTMLButtonElement>('#exchange-action')!;
-  summary.classList.add('hidden');
-  action.classList.toggle('hidden', !selectedShop);
-  if (selectedShop) {
-    const balance = state.points - selectedShop.price;
-    summary.textContent = `Your points: ${state.points} · Exchange cost: −${selectedShop.price} · Balance: ${Math.max(0, balance)}`;
-    summary.classList.remove('hidden');
-    action.textContent = `Exchange · ${selectedShop.price} points`;
-    action.disabled = state.points < selectedShop.price;
-  }
-});
-
-document.querySelector<HTMLButtonElement>('#exchange-action')?.addEventListener('click', () => {
-  const action = document.querySelector<HTMLButtonElement>('#exchange-action');
-  const summary = document.querySelector<HTMLElement>('#exchange-summary');
-  const status = document.querySelector<HTMLElement>('#shop-status');
-  const title = document.querySelector<HTMLElement>('#shop-title');
-  const instructions = document.querySelector<HTMLElement>('#shop-instructions');
-  if (!selectedShop || !action || !summary || !status || !title || !instructions) return;
-  if (!rewardCollected) {
-    if (state.points < selectedShop.price) return;
-    const previous = state.points;
-    state.points -= selectedShop.price;
-    updateHud(state.points);
-    rewardCollected = true;
-    status.textContent = 'REWARD COLLECTED';
-    title.textContent = `Enjoy your ${selectedShop.item.toLowerCase()}!`;
-    instructions.textContent = `${selectedShop.item} collected`;
-    summary.textContent = `Previous points: ${previous} · Exchanged: −${selectedShop.price} · Your balance: ${state.points}`;
-    action.textContent = 'Keep exploring →';
-    action.disabled = false;
-    return;
-  }
-  selectedShop = null;
-  window.dispatchEvent(new CustomEvent('shop-selected', { detail: null }));
+  document.querySelector<HTMLElement>('#shop-instructions')!.textContent = selectedShop
+    ? `${selectedShop.item} · pay at the shelf below.`
+    : 'Prices come from the server. Buy only what you can afford.';
 });
