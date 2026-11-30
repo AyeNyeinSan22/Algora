@@ -1,28 +1,35 @@
-// Owner: Fhil
-// The quiz students play: pick a topic (or a mix of all topics), answer the questions, submit, and see the
-// results with explanations. The server grades the answers and adds the points, so the browser never knows
-// the correct answers until after submitting. Every screen is shown in the shared modal (./modal).
-import { ApiError, getMixedQuestions, getQuestions, getTopics, request, submitQuiz } from '../api';
-import type { QuizQuestion, SubmitRequest, SubmitResponse, Topic } from '../types';
-import { closeModal, showModal } from './modal';
+// The student Blackboard experience is intentionally a full-page view, not a classroom modal.
+// It uses the existing question and submit APIs only: explanations are fetched by grading one
+// answer at a time, which lets us show feedback immediately without changing the backend.
+import {
+  ApiError, createMyQuestion, createMyQuiz, deleteMyQuestion, deleteMyQuiz, getMixedQuestions,
+  getMyQuizQuestions, getMyQuizzes, getQuestions, getTopics, renameMyQuiz, request, submitQuiz,
+  updateMyQuestion,
+} from '../api';
+import type { MyQuestionDraft } from '../api';
+import type { AdminQuestion, QuizQuestion, SubmitRequest, Topic } from '../types';
 import { playError, playSuccess } from '../game/sound';
 
 export type QuizOptions = {
-  /** Called with the student's new points total after a quiz, so the points HUD can refresh. */
   onPointsChange?: (totalPoints: number) => void;
 };
 
 type Source = { kind: 'topic'; topic: Topic } | { kind: 'mixed' };
+type StyleName = 'flashcards' | 'desk' | 'chalkboard';
+type Graded = {
+  correct: boolean;
+  correctIndex: number;
+  explanation: string;
+  pointsAwarded: number;
+  pointsEnabled: boolean;
+};
 
 const QUIZ_SIZE = 20;
 const POINTS_PER_CORRECT = 10;
-const LETTERS = 'ABCDEF';
+const LETTERS = 'ABCDEFG';
+const ASSET_BASE = `${import.meta.env.BASE_URL}assets/`;
 
-// ---------- Small DOM helpers (text is always set with textContent, never innerHTML) ----------
-const BTN = 'w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-left hover:bg-slate-50 disabled:opacity-50';
-const BTN_SELECTED = 'w-full rounded-lg border-2 border-blue-600 bg-blue-50 px-4 py-2 text-left font-medium';
-const BTN_PRIMARY = 'w-full rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700 disabled:opacity-50';
-const BTN_QUIET = 'rounded-lg border border-slate-300 bg-white px-4 py-2 hover:bg-slate-50 disabled:opacity-50';
+const styleStorageKey = 'algoraQuizStyle';
 
 function h<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -31,15 +38,19 @@ function h<K extends keyof HTMLElementTagNameMap>(
 ): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   if (className) node.className = className;
-  node.append(...children);
+  if (tag === 'img' && children.length > 0) {
+    (node as HTMLImageElement).src = String(children[0]);
+  } else {
+    node.append(...children);
+  }
   return node;
 }
 
-function button(label: string, onClick: () => void | Promise<void>, className = BTN): HTMLButtonElement {
-  const b = h('button', className, label);
-  b.type = 'button';
-  b.addEventListener('click', () => { void onClick(); });
-  return b;
+function button(label: string, className: string, onClick: () => void | Promise<void>): HTMLButtonElement {
+  const node = h('button', className, label);
+  node.type = 'button';
+  node.addEventListener('click', () => { void onClick(); });
+  return node;
 }
 
 function messageOf(err: unknown): string {
@@ -47,300 +58,735 @@ function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/** 75000 ms -> "1:15" */
 function formatTime(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
-function trailDotClass(answered: boolean, isCurrent: boolean): string {
-  const fill = answered ? 'bg-blue-600' : 'bg-slate-300 hover:bg-slate-400';
-  return `size-3.5 rounded-full ${fill} ${isCurrent ? 'ring-2 ring-blue-300 ring-offset-1' : ''}`;
-}
-
-/** Longest run of correct answers in a row, e.g. [✓, ✓, ✗, ✓] -> 2. Single pass, O(n). */
 function bestStreak(correct: boolean[]): number {
   let best = 0;
   let run = 0;
-  for (const c of correct) {
-    run = c ? run + 1 : 0;
+  for (const value of correct) {
+    run = value ? run + 1 : 0;
     best = Math.max(best, run);
   }
   return best;
 }
 
-// ---------- Leaderboard API (kept here, like quizAdmin.ts does, so the shared api.ts and types.ts stay unchanged) ----------
 type LeaderboardEntry = { rank: number; userId: number; username: string; score: number };
 type Leaderboard = { top: LeaderboardEntry[]; me: LeaderboardEntry | null };
 const getLeaderboard = (): Promise<Leaderboard> => request<Leaderboard>('GET', '/api/quiz/leaderboard');
 
-// ---------- The quiz ----------
 export function startQuiz(options: QuizOptions = {}): void {
-  // The modal has no "closed" callback, so every screen is a fresh element and "still open" means
-  // "that element is still in the page". Screens that finish loading check this before drawing, so a
-  // student who pressed Close while waiting does not get the quiz popping back up.
-  let current: HTMLElement | null = null;
+  if (document.querySelector('#quiz-page')) return;
 
-  /** Show a screen in the shared modal. Returns the screen's element, to check later with .isConnected. */
-  function render(title: string, ...nodes: Node[]): HTMLElement {
-    const screen = h('div', 'max-h-[60vh] space-y-4 overflow-y-auto pr-1', ...nodes);
-    current = screen;
-    showModal(title, screen);
-    return screen;
-  }
-
-  // While the quiz is open, keep key presses away from the game so the character doesn't walk around behind it.
-  const guardKeys = (event: KeyboardEvent): void => {
-    if (!current?.isConnected) { // the quiz was closed: stop guarding and let this key through
-      window.removeEventListener('keydown', guardKeys, true);
-      return;
-    }
-    if (event.key === 'Escape') closeModal();
-    event.stopPropagation();
-  };
-
-  const showError = (err: unknown, retry: () => void, retryLabel = 'Try again') =>
-    render(
-      'Blackboard',
-      h('p', 'text-red-600', messageOf(err)),
-      button(retryLabel, retry, BTN_PRIMARY),
-      button('Back to topics', () => { void showTopics(); }),
-    );
-
-  // ----- Screen 1: topic list and Start Quiz -----
-  async function showTopics(): Promise<void> {
-    const loading = render('Blackboard', h('p', 'text-slate-500', 'Loading topics…'));
-    try {
-      const topics = await getTopics();
-      if (!loading.isConnected) return;
-      let selected: Source | null = null;
-      const list = h('div', 'space-y-2');
-      const start = button('Start Quiz', () => { if (selected) void begin(selected); }, BTN_PRIMARY);
-      start.disabled = true;
-
-      const choices: Array<{ label: string; source: Source }> = [
-        { label: 'Mix of all topics', source: { kind: 'mixed' } },
-        ...topics.map((t) => ({
-          label: t.ownerId === null ? t.title : `${t.title} (my quiz)`,
-          source: { kind: 'topic', topic: t } as Source,
-        })),
-      ];
-      const buttons = choices.map((choice) => {
-        const b = button(choice.label, () => {
-          selected = choice.source;
-          buttons.forEach((other) => { other.className = other === b ? BTN_SELECTED : BTN; });
-          start.disabled = false;
-        });
-        list.append(b);
-        return b;
-      });
-
-      render(
-        'Blackboard',
-        h('p', 'text-sm text-slate-600',
-          `Choose a topic, then press Start Quiz. A quiz has up to ${QUIZ_SIZE} questions. ` +
-          `Each correct answer earns ${POINTS_PER_CORRECT} points, once per question. ` +
-          'You will see the right answers and explanations after you submit.'),
-        list,
-        start,
-        button('Leaderboard', () => { void showLeaderboard(); }, BTN_QUIET),
-      );
-    } catch (err) {
-      if (loading.isConnected) showError(err, () => { void showTopics(); });
-    }
-  }
-
-  // ----- Load the questions -----
-  async function begin(source: Source): Promise<void> {
-    const loading = render('Blackboard', h('p', 'text-slate-500', 'Getting your questions…'));
-    try {
-      const questions = source.kind === 'mixed' ? await getMixedQuestions() : await getQuestions(source.topic.id);
-      if (!loading.isConnected) return;
-      if (questions.length === 0) {
-        render(
-          'Blackboard',
-          h('p', '', 'There are no questions in this topic yet. Try another topic.'),
-          button('Back to topics', () => { void showTopics(); }, BTN_PRIMARY),
-        );
-        return;
-      }
-      const answers: Array<number | null> = questions.map(() => null);
-      startClock();
-      showQuestion(source, questions, answers, 0);
-    } catch (err) {
-      if (loading.isConnected) showError(err, () => { void begin(source); });
-    }
-  }
-
-  // ----- Stopwatch: shows how long the current quiz has taken -----
+  const savedStyle = localStorage.getItem(styleStorageKey);
+  let style: StyleName = savedStyle === 'desk' || savedStyle === 'chalkboard' ? savedStyle : 'flashcards';
+  let source: Source | null = null;
+  let questions: QuizQuestion[] = [];
+  let answers: Array<number | null> = [];
+  let graded = new Map<number, Graded>();
+  let index = 0;
+  let selected: number | null = null;
   let startedAt = 0;
   let finishedMs = 0;
-  let clock: HTMLElement | null = null; // the stopwatch label on the question screen that is showing now
+  let clock: HTMLElement | null = null;
   let ticker: number | undefined;
+  let root: HTMLElement | null = null;
+  let totalPoints = 0;
+
+  const oldHash = window.location.hash;
+  if (window.location.hash !== '#quiz') {
+    history.pushState({ quiz: true }, '', `${window.location.pathname}${window.location.search}#quiz`);
+  }
+  document.querySelector<HTMLElement>('#home')?.classList.add('quiz-page-hidden');
+
+  const openHashHandler = (): void => {
+    if (!window.location.hash.includes('quiz')) close();
+  };
+  window.addEventListener('popstate', openHashHandler);
+
+  function close(): void {
+    window.clearInterval(ticker);
+    window.removeEventListener('popstate', openHashHandler);
+    root?.remove();
+    root = null;
+    document.querySelector<HTMLElement>('#home')?.classList.remove('quiz-page-hidden');
+    if (window.location.hash === '#quiz') {
+      history.replaceState({}, '', `${window.location.pathname}${window.location.search}${oldHash === '#quiz' ? '' : oldHash}`);
+    }
+  }
+
+  root = h('main', `quiz-page quiz-theme-${style}`);
+  root.id = 'quiz-page';
+  root.setAttribute('role', 'main');
+  root.setAttribute('aria-label', 'Blackboard quiz');
+  document.body.append(root);
+
+  function setStyle(next: StyleName): void {
+    style = next;
+    localStorage.setItem(styleStorageKey, next);
+    if (!root) return;
+    root.className = `quiz-page quiz-theme-${style}`;
+  }
+
+  function stylePicker(compact = false): HTMLElement {
+    const labels: Array<[StyleName, string]> = [
+      ['flashcards', 'Study cards'],
+      ['desk', 'Desk row'],
+      ['chalkboard', 'Chalkboard'],
+    ];
+    const wrap = h('div', compact ? 'quiz-style-picker quiz-style-picker-compact' : 'quiz-style-picker');
+    for (const [value, label] of labels) {
+      const item = h('button', `quiz-style-choice ${style === value ? 'is-active' : ''}`, label);
+      item.type = 'button';
+      item.setAttribute('aria-pressed', String(style === value));
+      item.addEventListener('click', () => {
+        setStyle(value);
+        wrap.querySelectorAll('.quiz-style-choice').forEach((node) => {
+          node.classList.toggle('is-active', node === item);
+          node.setAttribute('aria-pressed', String(node === item));
+        });
+      });
+      wrap.append(item);
+    }
+    return wrap;
+  }
+
+  function header(title: string, eyebrow = 'BLACKBOARD QUIZ'): HTMLElement {
+    const closeButton = h('button', 'quiz-close', 'Exit quiz');
+    closeButton.type = 'button';
+    closeButton.setAttribute('aria-label', 'Exit quiz');
+    closeButton.addEventListener('click', close);
+
+    const top = h('div', 'quiz-topbar',
+      h('div', 'quiz-brand',
+        h('span', 'quiz-brand-mark', 'A'),
+        h('div', '', h('p', 'quiz-eyebrow', eyebrow), h('h1', 'quiz-page-title', title))),
+      h('div', 'quiz-top-actions',
+        h('span', 'quiz-points-pill', `★ ${totalPoints || document.querySelector<HTMLElement>('[data-points]')?.textContent?.replace('Points: ', '') || '0'} pts`),
+        closeButton));
+    return top;
+  }
+
+  function render(...nodes: Node[]): void {
+    if (!root) return;
+    root.replaceChildren(...nodes);
+  }
 
   function startClock(): void {
     startedAt = Date.now();
     finishedMs = 0;
     window.clearInterval(ticker);
     ticker = window.setInterval(() => {
-      if (!current?.isConnected) { window.clearInterval(ticker); return; } // quiz was closed
-      if (clock) clock.textContent = `⏱ ${formatTime(Date.now() - startedAt)}`;
+      if (!root?.isConnected) {
+        window.clearInterval(ticker);
+        return;
+      }
+      if (clock) clock.textContent = formatTime(Date.now() - startedAt);
     }, 1000);
   }
 
-  function stopClock(): void {
-    window.clearInterval(ticker);
-    finishedMs = Date.now() - startedAt;
-  }
-
-  // ----- Screen 2: one question at a time -----
-  function showQuestion(source: Source, questions: QuizQuestion[], answers: Array<number | null>, index: number): void {
-    const q = questions[index];
-    const last = index === questions.length - 1;
-    const answeredCount = () => answers.filter((a) => a !== null).length;
-    const next = button(last ? 'Submit answers' : 'Next', () => {
-      if (!last) { showQuestion(source, questions, answers, index + 1); return; }
-      const missing = answers.findIndex((a) => a === null);
-      if (missing !== -1) { showQuestion(source, questions, answers, missing); return; } // skipped one via the trail
-      void submit(source, questions, answers);
-    }, BTN_PRIMARY);
-    next.disabled = answers[index] === null;
-
-    // Progress trail: one dot per question. Filled = answered, ringed = this question. Click a dot to jump to it.
-    const dots = questions.map((_, i) => {
-      const dot = h('button', trailDotClass(answers[i] !== null, i === index));
-      dot.type = 'button';
-      dot.title = `Question ${i + 1}`;
-      dot.setAttribute('aria-label', `Go to question ${i + 1}`);
-      dot.addEventListener('click', () => showQuestion(source, questions, answers, i));
-      return dot;
-    });
-    const answeredLabel = h('span', '', `${answeredCount()} of ${questions.length} answered`);
-
-    const optionButtons = q.options.map((text, i) =>
-      button(`${LETTERS[i]}. ${text}`, () => {
-        answers[index] = i;
-        optionButtons.forEach((other, j) => { other.className = j === i ? BTN_SELECTED : BTN; });
-        dots[index].className = trailDotClass(true, true);
-        answeredLabel.textContent = `${answeredCount()} of ${questions.length} answered`;
-        next.disabled = false;
-      }, answers[index] === i ? BTN_SELECTED : BTN));
-
-    const short = questions.length < QUIZ_SIZE
-      ? [h('p', 'text-sm text-amber-700', `This quiz has ${questions.length} questions because there are not ${QUIZ_SIZE} yet.`)]
-      : [];
-    clock = h('span', 'font-mono', `⏱ ${formatTime(Date.now() - startedAt)}`);
-
-    render(
-      'Blackboard',
-      h('div', 'flex flex-wrap gap-1.5', ...dots),
-      h('div', 'flex items-center justify-between text-sm text-slate-600',
-        h('span', '', `Question ${index + 1} of ${questions.length}`), answeredLabel, clock),
-      ...(index === 0 ? short : []),
-      h('p', 'text-lg font-semibold', q.text),
-      h('div', 'space-y-2', ...optionButtons),
-      h('div', 'flex gap-2',
-        ...(index > 0 ? [button('Back', () => showQuestion(source, questions, answers, index - 1), BTN_QUIET)] : []),
-        next),
-    );
-  }
-
-  // ----- Submit: the server checks the answers and adds the points -----
-  async function submit(source: Source, questions: QuizQuestion[], answers: Array<number | null>): Promise<void> {
-    if (finishedMs === 0) stopClock(); // a retry after an error keeps the first finish time
-    const loading = render('Blackboard', h('p', 'text-slate-500', 'Checking your answers…'));
-    const body: SubmitRequest = {
-      ...(source.kind === 'mixed' ? { mixed: true } : { topicId: source.topic.id }),
-      answers: questions.map((q, i) => ({ questionId: q.id, answerIndex: answers[i] ?? 0 })),
-    };
+  async function showTopics(): Promise<void> {
+    render(header('Choose your study round'), h('div', 'quiz-loading', h('span', 'quiz-loader'), h('p', '', 'Loading classroom topics…')));
     try {
-      const result = await submitQuiz(body);
-      // The points are already saved, so refresh the HUD even if the student closed the modal meanwhile.
-      options.onPointsChange?.(result.totalPoints);
-      window.dispatchEvent(new CustomEvent('points-changed', { detail: { points: result.totalPoints } }));
-      if (result.correctCount > 0) playSuccess();
-      else playError();
-      if (loading.isConnected) showResults(questions, answers, result);
+      const [topics, myQuizzes] = await Promise.all([getTopics(), getMyQuizzes()]);
+      let selectedSource: Source | null = null;
+
+      const topicGrid = h('div', 'quiz-topic-grid');
+      const choices: Array<{ label: string; description: string; source: Source }> = [
+        { label: 'Mixed review', description: 'A little of every topic', source: { kind: 'mixed' } },
+        ...topics.filter((topic) => topic.ownerId === null).map((topic) => ({
+          label: topic.title,
+          description: 'Official classroom topic',
+          source: { kind: 'topic', topic } as Source,
+        })),
+      ];
+
+      const start = button('Enter the quiz', 'quiz-primary-button quiz-start-button', () => {
+        if (selectedSource) void begin(selectedSource);
+      });
+      start.disabled = true;
+
+      choices.forEach((choice, choiceIndex) => {
+        const card = h('button', `quiz-topic-card ${choiceIndex === 0 ? 'quiz-topic-mixed' : ''}`);
+        card.type = 'button';
+        card.append(
+          h('span', 'quiz-topic-number', String(choiceIndex + 1).padStart(2, '0')),
+          h('span', 'quiz-topic-copy',
+            h('strong', '', choice.label),
+            h('span', '', choice.description)),
+          h('span', 'quiz-topic-arrow', '→'),
+        );
+        card.addEventListener('click', () => {
+          selectedSource = choice.source;
+          topicGrid.querySelectorAll('.quiz-topic-card').forEach((node) => node.classList.remove('is-selected'));
+          card.classList.add('is-selected');
+          start.disabled = false;
+        });
+        topicGrid.append(card);
+      });
+
+      const savedHeading = h('div', 'quiz-saved-heading',
+        h('div', '', h('p', 'quiz-kicker', 'YOUR STUDY SETS'), h('h3', '', 'Saved quizzes')),
+        button('+ Create a quiz', 'quiz-primary-button quiz-create-button', () => { showMyQuizPage(); }));
+      const savedList = h('div', 'quiz-saved-list');
+      if (myQuizzes.length === 0) {
+        savedList.append(h('p', 'quiz-saved-empty', 'Make a quiz of your own and it will stay here for next time.'));
+      }
+      myQuizzes.forEach((quiz) => {
+        const topic = topics.find((item) => item.id === quiz.id);
+        if (!topic) return;
+        const row = h('div', 'quiz-saved-row');
+        const play = h('button', 'quiz-saved-play');
+        play.type = 'button';
+        play.append(
+          h('span', 'quiz-saved-icon', '✎'),
+          h('span', 'quiz-topic-copy',
+            h('strong', '', quiz.title),
+            h('span', '', `${quiz.questionCount} ${quiz.questionCount === 1 ? 'question' : 'questions'} · Practice only`)),
+          h('span', 'quiz-topic-arrow', '→'),
+        );
+        play.addEventListener('click', () => {
+          selectedSource = { kind: 'topic', topic };
+          topicGrid.querySelectorAll('.quiz-topic-card').forEach((node) => node.classList.remove('is-selected'));
+          savedList.querySelectorAll('.quiz-saved-play').forEach((node) => node.classList.remove('is-selected'));
+          play.classList.add('is-selected');
+          start.disabled = false;
+        });
+        const actions = h('div', 'quiz-saved-actions',
+          button('Edit', 'quiz-small-button', () => { void showMyQuizPage(quiz.id); }),
+          button('Delete', 'quiz-small-button quiz-small-danger', async () => {
+            if (!window.confirm(`Delete “${quiz.title}” and its questions? This cannot be undone.`)) return;
+            try {
+              await deleteMyQuiz(quiz.id);
+              void showTopics();
+            } catch (err) {
+              render(header('Saved quizzes'), showError(err, () => { void showTopics(); }));
+            }
+          }));
+        row.append(play, actions);
+        savedList.append(row);
+      });
+
+      render(
+        header('Choose your study round'),
+        h('div', 'quiz-topic-layout',
+          h('aside', 'quiz-topic-art',
+            h('img', 'quiz-artboard', `${ASSET_BASE}blackboard.svg`),
+            h('img', 'quiz-artdesk', `${ASSET_BASE}desk-upper-left.svg`),
+            h('img', 'quiz-artplayer', `${ASSET_BASE}player.svg`),
+            h('div', 'quiz-art-caption', h('span', '', 'TODAY’S GOAL'), h('strong', '', 'One answer at a time'))),
+          h('section', 'quiz-topic-panel',
+            h('div', 'quiz-panel-heading',
+              h('div', '', h('p', 'quiz-kicker', 'PICK A TOPIC'), h('h2', '', 'What will you practice?')),
+              stylePicker()),
+            topicGrid,
+            savedHeading,
+            savedList,
+            h('div', 'quiz-topic-footer',
+              h('p', 'quiz-topic-meta', `Up to ${QUIZ_SIZE} questions · ${POINTS_PER_CORRECT} points per unique correct answer`),
+              start))),
+      );
     } catch (err) {
-      playError();
-      // Safe to retry: the server never pays a question twice.
-      if (loading.isConnected) showError(err, () => { void submit(source, questions, answers); }, 'Try submitting again');
+      render(header('Choose your study round'), showError(err, () => { void showTopics(); }));
     }
   }
 
-  // ----- Screen 3: results with explanations -----
-  function showResults(questions: QuizQuestion[], answers: Array<number | null>, result: SubmitResponse): void {
-    const byId = new Map(result.results.map((r) => [r.questionId, r]));
-    const review = questions.map((q, i) => {
-      const r = byId.get(q.id);
-      const mine = answers[i] ?? 0;
-      const correct = r?.correct === true;
-      const card = h('div', `rounded-lg border p-3 text-sm ${correct ? 'border-green-300 bg-green-50' : 'border-red-300 bg-red-50'}`,
-        h('p', 'font-semibold', `${correct ? '✓' : '✗'} ${i + 1}. ${q.text}`),
-        h('p', '', `Your answer: ${q.options[mine]}`),
+  function showMyQuizPage(quizId?: number): void {
+    if (quizId === undefined) {
+      const titleInput = h('input', 'quiz-field');
+      titleInput.type = 'text';
+      titleInput.maxLength = 100;
+      titleInput.placeholder = 'e.g. Fractions and fun facts';
+      titleInput.setAttribute('aria-label', 'Quiz title');
+      const error = h('p', 'quiz-form-error');
+      const create = button('Create study set', 'quiz-primary-button', async () => {
+        const title = titleInput.value.trim();
+        if (!title) {
+          error.textContent = 'Give your quiz a title first.';
+          return;
+        }
+        create.disabled = true;
+        try {
+          const quiz = await createMyQuiz(title);
+          void showMyQuizPage(quiz.id);
+        } catch (err) {
+          error.textContent = messageOf(err);
+          create.disabled = false;
+        }
+      });
+      render(
+        header('Create your own quiz', 'QUIZ MAKER'),
+        h('section', 'quiz-maker-page',
+          h('button', 'quiz-back-link', '← Back to topics'),
+          h('div', 'quiz-maker-card',
+            h('span', 'quiz-maker-illustration', '✎'),
+            h('p', 'quiz-kicker', 'YOUR CLASS, YOUR QUESTIONS'),
+            h('h2', '', 'Start a new study set'),
+            h('p', 'quiz-maker-description', 'Name your quiz, then add questions, answer choices, and explanations. Your set is private and will be saved in your topic list.'),
+            h('label', 'quiz-field-label', 'Quiz title'),
+            titleInput,
+            error,
+            h('div', 'quiz-maker-actions',
+              button('Cancel', 'quiz-secondary-button', () => { void showTopics(); }),
+              create))),
       );
-      if (r && !correct) card.append(h('p', 'font-medium', `Correct answer: ${q.options[r.correctIndex]}`));
-      if (r) card.append(h('p', 'mt-1 italic text-slate-600', r.explanation));
-      return card;
+      root?.querySelector('.quiz-back-link')?.addEventListener('click', () => { void showTopics(); });
+      return;
+    }
+
+    render(header('My study set', 'QUIZ MAKER'), h('div', 'quiz-loading', h('span', 'quiz-loader'), h('p', '', 'Opening your saved questions…')));
+    void getMyQuizQuestions(quizId).then(({ quiz, questions }) => {
+      if (!root?.isConnected) return;
+      const titleInput = h('input', 'quiz-field');
+      titleInput.type = 'text';
+      titleInput.maxLength = 100;
+      titleInput.value = quiz.title;
+      titleInput.setAttribute('aria-label', 'Quiz title');
+      const titleError = h('p', 'quiz-form-error');
+      const saveTitle = button('Save title', 'quiz-secondary-button', async () => {
+        try {
+          await renameMyQuiz(quizId, titleInput.value.trim());
+          titleError.textContent = 'Title saved.';
+          titleError.classList.add('is-success');
+        } catch (err) {
+          titleError.textContent = messageOf(err);
+          titleError.classList.remove('is-success');
+        }
+      });
+
+      const questionList = h('div', 'quiz-maker-question-list');
+      if (questions.length === 0) {
+        questionList.append(h('p', 'quiz-saved-empty', 'No questions yet. Add the first one to make this playable.'));
+      }
+      questions.forEach((question, questionIndex) => {
+        const item = h('article', 'quiz-maker-question');
+        item.append(
+          h('div', 'quiz-maker-question-copy',
+            h('span', 'quiz-maker-question-index', `QUESTION ${questionIndex + 1}`),
+            h('strong', '', question.text),
+            h('span', '', `${question.options.length} choices · Answer ${String.fromCharCode(65 + question.answerIndex)}`)),
+          h('div', 'quiz-saved-actions',
+            button('Edit', 'quiz-small-button', () => { showMyQuestionForm(quizId, question); }),
+            button('Delete', 'quiz-small-button quiz-small-danger', async () => {
+              if (!window.confirm('Delete this question?')) return;
+              try {
+                await deleteMyQuestion(question.id);
+                void showMyQuizPage(quizId);
+              } catch (err) {
+                render(header('My study set', 'QUIZ MAKER'), showError(err, () => { void showMyQuizPage(quizId); }));
+              }
+            })),
+        );
+        questionList.append(item);
+      });
+
+      render(
+        header(quiz.title, 'QUIZ MAKER'),
+        h('section', 'quiz-maker-page',
+          h('button', 'quiz-back-link', '← Back to topics'),
+          h('div', 'quiz-maker-content',
+            h('div', 'quiz-maker-title-row',
+              h('div', '', h('p', 'quiz-kicker', 'PRIVATE STUDY SET'), h('h2', '', 'Build your quiz')),
+              h('span', 'quiz-maker-count', `${questions.length}/50 questions`)),
+            h('div', 'quiz-rename-row', titleInput, saveTitle),
+            titleError,
+            h('div', 'quiz-maker-section-heading',
+              h('h3', '', 'Your questions'),
+              button('+ Add question', 'quiz-primary-button', () => { showMyQuestionForm(quizId); })),
+            questionList)),
+      );
+      root?.querySelector('.quiz-back-link')?.addEventListener('click', () => { void showTopics(); });
+    }).catch((err: unknown) => {
+      if (root?.isConnected) render(header('My study set', 'QUIZ MAKER'), showError(err, () => { void showMyQuizPage(quizId); }));
     });
-
-    const pointsLine = result.pointsEnabled
-      ? `+${result.pointsEarned} points. Your total is ${result.totalPoints}.`
-      : 'Practice quiz: your own quizzes do not earn points.';
-    const repeatNote = result.pointsEnabled && result.correctCount * POINTS_PER_CORRECT > result.pointsEarned
-      ? [h('p', 'text-sm text-slate-600', 'You only earn points the first time you answer each question correctly.')]
-      : [];
-
-    const streak = bestStreak(questions.map((q) => byId.get(q.id)?.correct === true));
-    const stat = (label: string, value: string) =>
-      h('div', 'rounded-lg bg-slate-100 px-3 py-2 text-center',
-        h('p', 'text-xs text-slate-500', label), h('p', 'text-lg font-semibold', value));
-
-    render(
-      'Results',
-      h('p', 'text-3xl font-bold text-blue-700', `${result.correctCount} of ${result.totalQuestions} correct`),
-      h('div', 'grid grid-cols-2 gap-2',
-        stat('Time', formatTime(finishedMs)),
-        stat('Best streak', `${streak} in a row`)),
-      h('p', 'font-medium', pointsLine),
-      ...repeatNote,
-      h('div', 'space-y-2', ...review),
-      h('div', 'flex gap-2',
-        button('Try another topic', () => { void showTopics(); }, BTN_QUIET),
-        button('Leaderboard', () => { void showLeaderboard(); }, BTN_QUIET)),
-    );
   }
 
-  // ----- Screen 4: leaderboard of quiz points -----
-  async function showLeaderboard(): Promise<void> {
-    const loading = render('Leaderboard', h('p', 'text-slate-500', 'Loading the leaderboard…'));
-    try {
-      const board = await getLeaderboard();
-      if (!loading.isConnected) return;
-      const back = button('Back to topics', () => { void showTopics(); }, BTN_PRIMARY);
-      const intro = h('p', 'text-sm text-slate-600',
-        `Ranked by quiz points: ${POINTS_PER_CORRECT} for each different question answered correctly. ` +
-        'Ties go to whoever reached the score first.');
-      if (board.top.length === 0) {
-        render('Leaderboard', intro, h('p', 'font-medium', 'No scores yet. Finish a quiz to be the first on the board!'), back);
+  function showMyQuestionForm(quizId: number, existing?: AdminQuestion): void {
+    const text = h('textarea', 'quiz-field quiz-textarea');
+    text.maxLength = 500;
+    text.rows = 3;
+    text.placeholder = 'Write a question';
+    text.value = existing?.text ?? '';
+
+    const explanation = h('textarea', 'quiz-field quiz-textarea');
+    explanation.maxLength = 1000;
+    explanation.rows = 3;
+    explanation.placeholder = 'Explain why the correct answer is right (optional)';
+    explanation.value = existing?.explanation ?? '';
+
+    const answerChoices = existing ? [...existing.options] : ['', ''];
+    let correctIndex = existing?.answerIndex ?? 0;
+    const choices = h('div', 'quiz-maker-choice-list');
+    const formError = h('p', 'quiz-form-error');
+    const addChoice = button('+ Add answer choice', 'quiz-small-button', () => {
+      if (answerChoices.length >= 6) return;
+      answerChoices.push('');
+      renderChoices();
+    });
+
+    function renderChoices(): void {
+      choices.replaceChildren();
+      answerChoices.forEach((value, choiceIndex) => {
+        const input = h('input', 'quiz-field');
+        input.type = 'text';
+        input.maxLength = 200;
+        input.placeholder = `Answer ${String.fromCharCode(65 + choiceIndex)}`;
+        input.value = value;
+        input.addEventListener('input', () => { answerChoices[choiceIndex] = input.value; });
+        const radio = h('input', 'quiz-answer-radio');
+        radio.type = 'radio';
+        radio.name = 'quiz-correct-answer';
+        radio.checked = correctIndex === choiceIndex;
+        radio.setAttribute('aria-label', `Mark answer ${String.fromCharCode(65 + choiceIndex)} correct`);
+        radio.addEventListener('change', () => { correctIndex = choiceIndex; });
+        const row = h('div', 'quiz-maker-choice-row',
+          radio,
+          h('span', 'quiz-maker-choice-letter', String.fromCharCode(65 + choiceIndex)),
+          input);
+        if (answerChoices.length > 2) {
+          row.append(button('×', 'quiz-remove-choice', () => {
+            answerChoices.splice(choiceIndex, 1);
+            if (correctIndex === choiceIndex) correctIndex = 0;
+            else if (correctIndex > choiceIndex) correctIndex -= 1;
+            renderChoices();
+          }));
+        }
+        choices.append(row);
+      });
+      addChoice.disabled = answerChoices.length >= 6;
+      choices.append(addChoice);
+    }
+    renderChoices();
+
+    const save = button(existing ? 'Save question' : 'Add question', 'quiz-primary-button', async () => {
+      const draft: MyQuestionDraft = {
+        text: text.value.trim(),
+        options: answerChoices.map((choice) => choice.trim()),
+        answerIndex: correctIndex,
+        explanation: explanation.value.trim(),
+      };
+      if (!draft.text || draft.options.some((option) => !option) || draft.options.length < 2 ||
+        new Set(draft.options.map((option) => option.toLowerCase())).size !== draft.options.length) {
+        formError.textContent = 'Add a question and at least two unique, non-empty answer choices.';
         return;
       }
-      const rows = board.top.map((e) => {
-        const mine = board.me?.userId === e.userId;
-        return h('li', `flex items-center gap-3 rounded-lg px-3 py-2 ${mine ? 'bg-blue-50 font-semibold' : 'bg-slate-50'}`,
-          h('span', 'w-10 text-slate-500', `#${e.rank}`),
-          h('span', 'flex-1 truncate', mine ? `${e.username} (you)` : e.username),
-          h('span', 'font-mono', `${e.score} pts`));
-      });
-      const meLine = board.me && !board.top.some((e) => e.userId === board.me?.userId)
-        ? [h('p', 'text-sm font-medium', `You are #${board.me.rank} with ${board.me.score} points.`)]
-        : board.me ? [] : [h('p', 'text-sm text-slate-600', 'You are not on the board yet. Answer a question correctly to join.')];
-      render('Leaderboard', intro, h('ol', 'space-y-1', ...rows), ...meLine, back);
+      save.disabled = true;
+      try {
+        if (existing) await updateMyQuestion(existing.id, draft);
+        else await createMyQuestion(quizId, draft);
+        void showMyQuizPage(quizId);
+      } catch (err) {
+        formError.textContent = messageOf(err);
+        save.disabled = false;
+      }
+    });
+
+    render(
+      header(existing ? 'Edit question' : 'Add a question', 'QUIZ MAKER'),
+      h('section', 'quiz-maker-page',
+        h('button', 'quiz-back-link', '← Back to questions'),
+        h('div', 'quiz-maker-card quiz-question-editor',
+          h('p', 'quiz-kicker', 'WRITE A QUESTION'),
+          h('h2', '', existing ? 'Tidy up your card' : 'Create a question card'),
+          h('label', 'quiz-field-label', 'Question'),
+          text,
+          h('div', 'quiz-maker-section-heading', h('h3', '', 'Answer choices'), h('span', '', 'Select the correct answer')),
+          choices,
+          h('label', 'quiz-field-label', 'Explanation (shown after each answer)'),
+          explanation,
+          formError,
+          h('div', 'quiz-maker-actions',
+            button('Cancel', 'quiz-secondary-button', () => { void showMyQuizPage(quizId); }),
+            save))),
+    );
+    root?.querySelector('.quiz-back-link')?.addEventListener('click', () => { void showMyQuizPage(quizId); });
+  }
+
+  function showError(err: unknown, retry: () => void): HTMLElement {
+    const panel = h('section', 'quiz-error',
+      h('p', 'quiz-error-title', 'The lesson paused'),
+      h('p', 'quiz-error-message', messageOf(err)),
+      button('Try again', 'quiz-primary-button', retry),
+      button('Back to topics', 'quiz-secondary-button', () => { void showTopics(); }));
+    return panel;
+  }
+
+  async function begin(nextSource: Source): Promise<void> {
+    source = nextSource;
+    render(header(nextSource.kind === 'mixed' ? 'Mixed review' : nextSource.topic.title), h('div', 'quiz-loading', h('span', 'quiz-loader'), h('p', '', 'Shuffling your question cards…')));
+    try {
+      questions = nextSource.kind === 'mixed'
+        ? await getMixedQuestions()
+        : await getQuestions(nextSource.topic.id);
+      if (!root?.isConnected) return;
+      if (questions.length === 0) {
+        render(header('No questions yet'),
+          h('section', 'quiz-empty',
+            h('p', 'quiz-kicker', 'CLASSROOM NOTE'),
+            h('h2', '', 'This round has no cards yet'),
+            h('p', '', 'Try another topic or ask your teacher to add questions.'),
+            button('Back to topics', 'quiz-primary-button', () => { void showTopics(); })));
+        return;
+      }
+      answers = questions.map(() => null);
+      graded = new Map();
+      index = 0;
+      selected = null;
+      startClock();
+      showQuestion();
     } catch (err) {
-      if (loading.isConnected) showError(err, () => { void showLeaderboard(); });
+      render(header('Quiz'), showError(err, () => { void begin(nextSource); }));
+    }
+  }
+
+  function showQuestion(): void {
+    if (!root) return;
+    const question = questions[index];
+    selected = answers[index];
+    const existingResult = graded.get(question.id);
+
+    const dots = h('div', 'quiz-progress-dots');
+    questions.forEach((item, dotIndex) => {
+      const dot = h('button', [
+        'quiz-progress-dot',
+        answers[dotIndex] !== null ? 'is-answered' : '',
+        dotIndex === index ? 'is-current' : '',
+        graded.get(item.id)?.correct ? 'is-correct' : '',
+        graded.get(item.id) && !graded.get(item.id)?.correct ? 'is-wrong' : '',
+      ].filter(Boolean).join(' '));
+      dot.type = 'button';
+      dot.setAttribute('aria-label', `Go to question ${dotIndex + 1}`);
+      dot.addEventListener('click', () => {
+        if (dotIndex <= index || graded.has(questions[dotIndex].id)) {
+          index = dotIndex;
+          showQuestion();
+        }
+      });
+      dots.append(dot);
+    });
+
+    clock = h('span', 'quiz-clock', formatTime(Date.now() - startedAt));
+    const topLine = h('div', 'quiz-question-topline',
+      h('span', 'quiz-question-count', `QUESTION ${index + 1} OF ${questions.length}`),
+      dots,
+      h('span', 'quiz-time', h('span', '', 'TIME'), clock));
+
+    const optionButtons: HTMLButtonElement[] = [];
+    const options = h('div', 'quiz-options');
+    question.options.forEach((text, optionIndex) => {
+      const option = h('button', 'quiz-option');
+      option.type = 'button';
+      option.disabled = existingResult !== undefined;
+      if (selected === optionIndex) option.classList.add('is-selected');
+      if (existingResult) {
+        if (optionIndex === existingResult.correctIndex) option.classList.add('is-correct');
+        if (optionIndex === selected && !existingResult.correct) option.classList.add('is-wrong');
+      }
+      const letter = h('span', 'quiz-option-letter', LETTERS[optionIndex]);
+      const label = h('span', 'quiz-option-text', text);
+      option.append(letter, label);
+      option.addEventListener('click', () => {
+        if (existingResult) return;
+        selected = optionIndex;
+        answers[index] = optionIndex;
+        optionButtons.forEach((node, nodeIndex) => node.classList.toggle('is-selected', nodeIndex === optionIndex));
+        check.disabled = false;
+      });
+      optionButtons.push(option);
+      options.append(option);
+    });
+
+    const check = button(existingResult ? (index === questions.length - 1 ? 'Finish quiz' : 'Next question') : 'Check answer',
+      'quiz-primary-button quiz-check-button',
+      async () => {
+        if (existingResult) {
+          if (index === questions.length - 1) showResults();
+          else {
+            index += 1;
+            selected = answers[index];
+            showQuestion();
+          }
+          return;
+        }
+        if (selected === null) return;
+        root?.querySelectorAll<HTMLButtonElement>('.quiz-question-card button').forEach((node) => {
+          node.disabled = true;
+        });
+        await checkAnswer(question);
+      });
+    check.disabled = selected === null;
+
+    const nav = h('div', 'quiz-question-nav',
+      index > 0
+        ? button('← Previous', 'quiz-secondary-button', () => { index -= 1; showQuestion(); })
+        : h('span', ''),
+      check);
+
+    const feedback = existingResult
+      ? h('aside', `quiz-feedback ${existingResult.correct ? 'is-correct' : 'is-wrong'}`,
+        h('div', 'quiz-feedback-icon', existingResult.correct ? '✓' : '×'),
+        h('div', '',
+          h('p', 'quiz-feedback-label', existingResult.correct ? 'CORRECT!' : 'GOOD TRY'),
+          h('strong', '', existingResult.correct ? 'That’s the right answer.' : `Correct answer: ${question.options[existingResult.correctIndex]}`),
+          !existingResult.pointsEnabled
+            ? h('p', 'quiz-feedback-points', 'Practice only · no points are awarded.')
+            : existingResult.pointsAwarded > 0
+              ? h('p', 'quiz-feedback-points', `+${existingResult.pointsAwarded} points!`)
+              : h('span', ''),
+          h('p', 'quiz-feedback-explanation', existingResult.explanation)))
+      : h('aside', 'quiz-feedback quiz-feedback-placeholder',
+        h('span', 'quiz-feedback-doodle', '✦'),
+        h('p', '', 'Choose an answer, then check it to reveal the explanation.'));
+
+    const classroomArt = h('div', 'quiz-classroom-art',
+      h('img', 'quiz-desk-left', `${ASSET_BASE}desk-lower-left.svg`),
+      h('img', 'quiz-desk-right', `${ASSET_BASE}desk-lower-right.svg`),
+      h('img', 'quiz-character', `${ASSET_BASE}player.svg`));
+
+    render(
+      header(index === 0 ? 'Today’s quiz' : 'Keep going'),
+      h('div', 'quiz-question-layout',
+        h('section', 'quiz-question-card',
+          topLine,
+          h('div', 'quiz-card-body',
+            h('div', 'quiz-prompt',
+              h('span', 'quiz-prompt-label', 'CHOOSE ONE'),
+              h('h2', '', question.text)),
+            options,
+            feedback,
+            nav)),
+        h('aside', 'quiz-side-panel',
+          h('div', 'quiz-mini-board',
+            h('span', 'quiz-mini-board-label', 'STUDY ZONE'),
+            h('strong', '', `${graded.size}/${questions.length}`),
+            h('p', '', 'answered')),
+          stylePicker(true),
+          classroomArt)));
+  }
+
+  async function checkAnswer(question: QuizQuestion): Promise<void> {
+    if (selected === null || !source) return;
+    const selectedIndex = selected;
+    const body: SubmitRequest = {
+      ...(source.kind === 'mixed' ? { mixed: true } : { topicId: source.topic.id }),
+      answers: [{ questionId: question.id, answerIndex: selectedIndex }],
+    };
+    try {
+      const result = await submitQuiz(body);
+      const resultForQuestion = result.results[0];
+      if (!resultForQuestion) throw new Error('The answer could not be graded.');
+      graded.set(question.id, {
+        correct: resultForQuestion.correct,
+        correctIndex: resultForQuestion.correctIndex,
+        explanation: resultForQuestion.explanation,
+        pointsAwarded: resultForQuestion.pointsAwarded,
+        pointsEnabled: result.pointsEnabled,
+      });
+      answers[index] = selectedIndex;
+      totalPoints = result.totalPoints;
+      if (result.pointsEnabled) {
+        options.onPointsChange?.(result.totalPoints);
+        window.dispatchEvent(new CustomEvent('points-changed', { detail: { points: result.totalPoints } }));
+      }
+      if (resultForQuestion.correct) playSuccess();
+      else playError();
+      showQuestion();
+    } catch (err) {
+      playError();
+      const existing = root?.querySelector('.quiz-question-card');
+      if (existing) {
+        existing.querySelectorAll<HTMLButtonElement>('button').forEach((node) => {
+          node.disabled = false;
+        });
+        const error = h('p', 'quiz-inline-error', messageOf(err));
+        existing.querySelector('.quiz-inline-error')?.remove();
+        existing.append(error);
+      }
+    }
+  }
+
+  function showResults(): void {
+    finishedMs = Date.now() - startedAt;
+    window.clearInterval(ticker);
+    const correctCount = [...graded.values()].filter((result) => result.correct).length;
+    const pointsEarned = [...graded.values()].reduce((sum, result) => sum + result.pointsAwarded, 0);
+    const pointsEnabled = [...graded.values()].every((result) => result.pointsEnabled);
+    const streak = bestStreak(questions.map((question) => graded.get(question.id)?.correct === true));
+
+    const review = h('div', 'quiz-review-list');
+    questions.forEach((question, questionIndex) => {
+      const result = graded.get(question.id);
+      if (!result) return;
+      const mine = answers[questionIndex];
+      const card = h('article', `quiz-review-card ${result.correct ? 'is-correct' : 'is-wrong'}`,
+        h('div', 'quiz-review-status', result.correct ? '✓' : '×'),
+        h('div', 'quiz-review-copy',
+          h('p', 'quiz-review-question', `${questionIndex + 1}. ${question.text}`),
+          h('p', 'quiz-review-answer', mine !== null ? `Your answer: ${question.options[mine]}` : 'No answer'),
+          !result.correct
+            ? h('p', 'quiz-review-correct', `Correct answer: ${question.options[result.correctIndex]}`)
+            : h('span', ''),
+          h('p', 'quiz-review-explanation', result.explanation)));
+      review.append(card);
+    });
+
+    render(
+      header('Round complete'),
+      h('div', 'quiz-results-layout',
+        h('section', 'quiz-results-summary',
+          h('p', 'quiz-kicker', 'ROUND COMPLETE'),
+          h('h2', 'quiz-results-score', `${correctCount}/${questions.length}`),
+          h('p', 'quiz-results-caption', 'questions correct'),
+          h('div', 'quiz-result-stats',
+            h('div', '', h('span', '', 'TIME'), h('strong', '', formatTime(finishedMs))),
+            h('div', '', h('span', '', 'BEST STREAK'), h('strong', '', `${streak} in a row`)),
+            h('div', '', h('span', '', pointsEnabled ? 'POINTS THIS ROUND' : 'PRACTICE ONLY'), h('strong', '', pointsEnabled ? `+${pointsEarned}` : 'No points'))),
+          h('div', 'quiz-results-actions',
+            button('Try another topic', 'quiz-secondary-button', () => { void showTopics(); }),
+            button('Leaderboard', 'quiz-primary-button', () => { void showLeaderboard(); })),
+          h('div', 'quiz-results-art',
+            h('img', 'quiz-results-player', `${ASSET_BASE}player.svg`),
+            h('img', 'quiz-results-desk', `${ASSET_BASE}desk-lower-left.svg`))),
+        h('section', 'quiz-results-review',
+          h('div', 'quiz-review-heading',
+            h('div', '', h('p', 'quiz-kicker', 'ANSWER REVIEW'), h('h2', '', 'What you learned')),
+            stylePicker(true)),
+          review)));
+  }
+
+  async function showLeaderboard(): Promise<void> {
+    render(header('Leaderboard'), h('div', 'quiz-loading', h('span', 'quiz-loader'), h('p', '', 'Checking the class rankings…')));
+    try {
+      const board = await getLeaderboard();
+      const rows = h('ol', 'quiz-leaderboard-list');
+      board.top.forEach((entry) => {
+        const mine = board.me?.userId === entry.userId;
+        rows.append(h('li', `quiz-leaderboard-row ${mine ? 'is-me' : ''}`,
+          h('span', 'quiz-leaderboard-rank', `#${entry.rank}`),
+          h('span', 'quiz-leaderboard-name', mine ? `${entry.username} (you)` : entry.username),
+          h('strong', '', `${entry.score} pts`)));
+      });
+      if (board.top.length === 0) rows.append(h('li', 'quiz-leaderboard-empty', 'No scores yet. Be the first to finish a quiz!'));
+
+      render(
+        header('Leaderboard'),
+        h('section', 'quiz-leaderboard',
+          h('p', 'quiz-kicker', 'CLASS POINTS'),
+          h('h2', '', 'Top explorers'),
+          h('p', 'quiz-leaderboard-note', `Each unique correct answer earns ${POINTS_PER_CORRECT} points. Ties go by who reached the score first.`),
+          rows,
+          board.me
+            ? h('p', 'quiz-your-rank', `Your rank: #${board.me.rank} · ${board.me.score} points`)
+            : h('p', 'quiz-your-rank', 'Finish a quiz correctly to join the board.'),
+          h('div', 'quiz-results-actions',
+            button('Back to topics', 'quiz-primary-button', () => { void showTopics(); }),
+            button('Close quiz', 'quiz-secondary-button', close))));
+    } catch (err) {
+      render(header('Leaderboard'), showError(err, () => { void showLeaderboard(); }));
     }
   }
 
   void showTopics();
-  window.addEventListener('keydown', guardKeys, true);
 }
