@@ -1,6 +1,6 @@
 import { WalkableScene } from './walkableScene';
 import { libraryRoom } from './rooms/libraryRoom';
-import { closeLibraryPlayground, closeStudyPanel, createLibrarySearch, openLibrarySuggestion, openStudyPanel } from '../ui/bookshelf';
+import { closeLibraryPlayground, closeStudyPanel, createLibrarySearch, openLibrarySuggestion, openStudyPanel, openTopicExplorer } from '../ui/bookshelf';
 import { topicBySlug, topicProgress } from '../data/libraryData';
 import { SHORT_TITLES, TOPIC_COLORS, type TopicSlug } from '../data/topicMeta';
 import type { GameState } from './types';
@@ -8,9 +8,17 @@ import type { InteractZone } from '../types';
 import { preloadPython } from '../runner/pyRunner';
 
 type ShelfLabel = { zone: InteractZone; element: HTMLDivElement; progress: HTMLSpanElement };
+type LaptopHotspot = { x: number; y: number; w: number; h: number; button: HTMLButtonElement };
+
+const DESK_LAPTOPS: ReadonlyArray<{ x: number; y: number; w: number; h: number }> = [
+  { x: 225, y: 266, w: 38, h: 26 },
+  { x: 461, y: 266, w: 38, h: 26 },
+  { x: 697, y: 266, w: 38, h: 26 },
+];
 
 export class LibraryScene extends WalkableScene {
   private readonly labels: ShelfLabel[];
+  private readonly laptops: LaptopHotspot[];
   private readonly searchContainer: HTMLDivElement;
   private readonly searchElement: HTMLElement;
   private readonly refreshVisibleLabels = (): void => {
@@ -72,6 +80,16 @@ export class LibraryScene extends WalkableScene {
     });
     window.addEventListener('resize', this.refreshVisibleLabels);
     window.addEventListener('library-progress-updated', this.refreshVisibleLabels);
+    this.laptops = DESK_LAPTOPS.map((spot) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pointer-events-auto absolute cursor-pointer rounded-md bg-transparent hover:ring-2 hover:ring-[#3375cb] focus:outline-none focus:ring-2 focus:ring-[#3375cb]';
+      btn.setAttribute('aria-label', 'Explore topics on laptop');
+      btn.title = 'Explore topics';
+      btn.addEventListener('click', () => openTopicExplorer());
+      labelLayer.append(btn);
+      return { ...spot, button: btn };
+    });
   }
 
   setVisible(visible: boolean): void {
@@ -88,9 +106,44 @@ export class LibraryScene extends WalkableScene {
     this.setVisible(false);
     this.searchContainer.remove();
     for (const label of this.labels) label.element.remove();
+    for (const laptop of this.laptops) laptop.button.remove();
   }
 
   protected override drawUnderPlayer(ctx: CanvasRenderingContext2D): void {
+    for (const spot of DESK_LAPTOPS) {
+      const { x, y, w, h } = spot;
+      ctx.save();
+      // Laptop screen lid
+      ctx.fillStyle = '#172b45';
+      ctx.beginPath();
+      ctx.roundRect(x + 2, y, w - 4, h - 6, 3);
+      ctx.fill();
+      // Glowing screen
+      ctx.fillStyle = '#eaf2ff';
+      ctx.beginPath();
+      ctx.roundRect(x + 4.5, y + 2.5, w - 9, h - 11, 2);
+      ctx.fill();
+      // Search icon (magnifying glass) on screen
+      const cx = x + w / 2 - 1;
+      const cy = y + (h - 6) / 2 - 0.5;
+      ctx.strokeStyle = '#3375cb';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 3.6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx + 2.5, cy + 2.5);
+      ctx.lineTo(cx + 5.5, cy + 5.5);
+      ctx.stroke();
+      // Laptop base / keyboard deck
+      ctx.fillStyle = '#64748b';
+      ctx.beginPath();
+      ctx.roundRect(x, y + h - 6, w, 6, 2);
+      ctx.fill();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(x + 5, y + h - 4.5, w - 10, 2.5);
+      ctx.restore();
+    }
     for (const zone of libraryRoom.zones) {
       if (zone.id !== 'door-classroom' && zone.id !== 'door-canteen') continue;
       const { x, y, w, h, label } = zone;
@@ -135,6 +188,12 @@ export class LibraryScene extends WalkableScene {
       label.element.style.minWidth = `${zone.w * scale}px`;
       const data = topicProgress(topicSlug);
       label.progress.textContent = `${data.read}/${data.total}`;
+    }
+    for (const laptop of this.laptops) {
+      laptop.button.style.left = `${canvasRect.left - layerRect.left + laptop.x * scale}px`;
+      laptop.button.style.top = `${canvasRect.top - layerRect.top + laptop.y * scale}px`;
+      laptop.button.style.width = `${laptop.w * scale}px`;
+      laptop.button.style.height = `${laptop.h * scale}px`;
     }
   }
 }

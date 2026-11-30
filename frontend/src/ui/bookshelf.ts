@@ -432,4 +432,11 @@ export function openStudyPanel(_seatId: string): void {
   renderNavigation();
 }
 
+export function openTopicExplorer(): void {
+  returnFocus = document.querySelector<HTMLElement>('#game');
+  navigation.clear();
+  navigation.push({ view: 'picker' });
+  renderNavigation();
+}
+
 export function closeStudyPanel(): void { closeModal(); }
