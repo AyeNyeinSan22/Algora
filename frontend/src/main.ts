@@ -16,7 +16,7 @@ document.addEventListener('click', (event: MouseEvent) => { const btn=(event.tar
 
 app.innerHTML = `
   <header class="flex h-20 items-center justify-between border-b border-[#dfe6ee] bg-white px-5 sm:px-8">
-    <div class="flex items-center gap-3"><div class="grid size-10 place-items-center rounded-xl bg-[#eaf2ff] text-xl font-bold text-[#3375cb]">[ ]</div><strong class="text-lg sm:text-2xl">DSA Classroom</strong></div>
+    <div class="flex items-center gap-3"><div class="grid size-10 place-items-center rounded-xl bg-[#eaf2ff] text-xl font-bold text-[#3375cb]">[ ]</div><strong class="text-lg sm:text-2xl">Algora</strong></div>
     <span id="nav-step" class="hidden rounded-full bg-[#eaf2ff] px-4 py-2 text-sm font-semibold tracking-wide text-[#3375cb] sm:inline-flex">WELCOME</span>
     <div id="avatar-selector" class="hidden flex shrink-0 items-center gap-2">
       <span class="hidden text-[11px] font-semibold tracking-wide text-[#61738b] lg:inline">AVATAR</span>
@@ -27,7 +27,7 @@ app.innerHTML = `
         <span class="relative h-10 w-8"><img class="absolute left-2 top-0 h-5 w-5" src="${asset('canteen-player-head.svg')}" alt="" /><img class="absolute left-1 top-4 h-5 w-6" src="${asset('canteen-player-sweater.svg')}" alt="" /><img class="absolute left-2 top-7 h-3 w-5" src="${asset('canteen-player-legs.svg')}" alt="" /></span><span>Girl</span>
       </button>
     </div>
-    <p data-points class="rounded-full bg-[#fff7d7] px-2 py-2 text-xs font-semibold text-[#826018] sm:px-4 sm:text-sm">Points: 100</p>
+    <p data-points class="hidden rounded-full bg-[#fff7d7] px-2 py-2 text-xs font-semibold text-[#826018] sm:px-4 sm:text-sm">Points: 100</p>
     <button id="logout" class="hidden rounded-xl border border-[#dfe6ee] bg-white px-4 py-2 text-sm font-semibold text-[#61738b] hover:bg-[#f7fafc]">Log out</button>
   </header>
   <main>
@@ -35,7 +35,7 @@ app.innerHTML = `
       <div class="rounded-[28px] bg-[#eaf2ff] p-7 sm:p-10">
         <span class="rounded-lg bg-white px-3 py-2 text-xs font-bold tracking-wide text-[#3375cb]">LEARN BY PLAYING</span>
         <h1 class="mt-7 text-4xl font-bold leading-tight sm:text-5xl">Big ideas.<br />Small adventures.</h1>
-        <p class="mt-5 max-w-xl text-lg leading-8 text-[#61738b]">Your next DSA breakthrough starts with a walk around the classroom.</p>
+        <p class="mt-5 max-w-xl text-lg leading-8 text-[#61738b]">Your next adventure starts with a walk around the classroom.</p>
         <div class="mt-8 flex flex-wrap gap-3 text-sm font-semibold">
           <span class="rounded-lg bg-white px-4 py-2 text-[#3375cb]">Explore</span><span class="rounded-lg bg-white px-4 py-2 text-[#b45b1d]">Practice</span><span class="rounded-lg bg-white px-4 py-2 text-[#826018]">Earn rewards</span>
         </div>
@@ -74,10 +74,10 @@ app.innerHTML = `
           <h1 id="scene-title" class="text-3xl font-bold sm:text-4xl">Welcome back, alex.</h1>
           <button id="back-to-classroom" class="hidden shrink-0 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-[#61738b]">← Classroom</button>
         </div>
-        <p id="scene-subtitle" class="mt-2 text-lg text-[#61738b]">Pick a corner. Learn something new.</p>
+        <p id="scene-subtitle" class="mt-2 text-lg text-[#61738b]">Algora Data Structures Classroom</p>
         <div class="mt-6 grid gap-5 min-[1404px]:grid-cols-[minmax(0,960px)_328px] min-[1404px]:justify-center">
           <div class="fixed inset-0 z-40 flex items-center justify-center bg-[#101b2b]">
-            <canvas id="game" tabindex="0" class="block aspect-video rounded-[16px] border border-[#dfe6ee] bg-white shadow-sm" aria-label="Walkable DSA classroom"></canvas>
+            <canvas id="game" tabindex="0" class="block aspect-video rounded-[16px] border border-[#dfe6ee] bg-white shadow-sm" aria-label="Walkable Algora classroom"></canvas>
             <div id="library-labels" class="pointer-events-none absolute inset-0 hidden" aria-label="Library topic progress labels"></div>
             <p id="game-points" class="absolute left-5 top-5 rounded-full bg-[#fff7d7]/95 px-4 py-2 text-sm font-semibold text-[#826018] shadow">Points: 100</p>
             <button id="fullscreen" class="absolute right-5 top-5 rounded-lg bg-white/90 px-3 py-2 text-sm font-semibold text-[#172b45] shadow">Fullscreen</button>
@@ -107,8 +107,6 @@ app.innerHTML = `
       </div>
     </section>
   </main>`;
-
-updateHud(state.points);
 
 // The quiz dispatches this after the server has already saved the new balance.
 window.addEventListener('points-changed', (event: Event) => {
@@ -146,6 +144,7 @@ function enterClassroom(name: string): void {
   document.querySelector<HTMLElement>('#welcome')!.classList.add('hidden');
   document.querySelector<HTMLElement>('#home')!.classList.remove('hidden');
   document.querySelector<HTMLElement>('#nav-step')!.textContent = 'CLASSROOM';
+  document.querySelector<HTMLElement>('[data-points]')?.classList.remove('hidden');
   logoutButton?.classList.remove('hidden');
   const canvas = document.querySelector<HTMLCanvasElement>('#game');
   const badge = document.querySelector<HTMLElement>('#zone-badge');
@@ -198,6 +197,7 @@ logoutButton?.addEventListener('click', () => {
     wasInCanteen = false;
     clearAllPlaygroundDrafts();
     updateHud(state.points);
+    document.querySelector<HTMLElement>('[data-points]')?.classList.add('hidden');
     renderShop();
     shopMessage('');
     window.dispatchEvent(new CustomEvent('shop-selected', { detail: null }));
@@ -230,7 +230,7 @@ const syncScene = (): void => {
   document.querySelector<HTMLElement>('#nav-step')!.classList.toggle('text-[#3375cb]', !canteen);
   document.querySelector<HTMLElement>('#section-eyebrow')!.textContent = canteen ? 'THE CAMPUS CANTEEN' : 'YOUR LEARNING SPACE';
   document.querySelector<HTMLElement>('#scene-title')!.textContent = canteen ? 'A little market. A well-earned break.' : library ? 'Find a topic and take a seat.' : 'Welcome back, alex.';
-  document.querySelector<HTMLElement>('#scene-subtitle')!.textContent = canteen ? 'Walk to a shop, press E and exchange your quiz points for a treat.' : library ? 'Explore the shelves and study at a table.' : 'Pick a corner. Learn something new.';
+  document.querySelector<HTMLElement>('#scene-subtitle')!.textContent = canteen ? 'Walk to a shop, press E and exchange your quiz points for a treat.' : library ? 'Explore the shelves and study at a table.' : 'Algora Data Structures Classroom';
   document.querySelector<HTMLElement>('#home-panel')!.classList.toggle('hidden', canteen);
   document.querySelector<HTMLElement>('#canteen-panel')!.classList.toggle('hidden', !canteen);
   document.querySelector<HTMLElement>('#back-to-classroom')!.classList.toggle('hidden', !canteen);
