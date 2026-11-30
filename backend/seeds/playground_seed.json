@@ -1,0 +1,319 @@
+{
+  "note": "Playground starters and practice challenges. Not graded and gives no points. Solutions are hidden behind a Show solution button. expected_output comes from actually running the solution. For topics with uses_setup_code true, run the topic's methods_setup_code from lessons_seed.json first.",
+  "playgrounds": [
+    {
+      "topic_slug": "arrays",
+      "starter_code": "# Arrays: a Python list is a dynamic array.\nscores = [72, 85, 90, 64]\nprint(scores[0])       # read by index\nscores.append(78)      # add to the end\nprint(scores)\n# Try: insert, pop, remove, sorted, slicing\n\n# Your code below:\n",
+      "challenges": [
+        {
+          "id": "arrays-1",
+          "title": "Second largest score",
+          "difficulty": "easy",
+          "task": "Print the second largest score in the list. Expected output: 85",
+          "starting_code": "scores = [72, 85, 90, 64, 78]\n# Your code here\n",
+          "hints": [
+            "Think about putting the scores in order first.",
+            "sorted(scores, reverse=True) gives the biggest first.",
+            "The second largest is at index 1 of that sorted list."
+          ],
+          "solution": "scores = [72, 85, 90, 64, 78]\nprint(sorted(scores, reverse=True)[1])\n",
+          "expected_output": "85\n"
+        },
+        {
+          "id": "arrays-2",
+          "title": "Rotate left by one",
+          "difficulty": "medium",
+          "task": "Move the first item to the end of the list, then print the list. Expected output: [2, 3, 4, 5, 1]",
+          "starting_code": "nums = [1, 2, 3, 4, 5]\n# Your code here\n",
+          "hints": [
+            "You need to take the first item out and put it at the other end.",
+            "pop(0) removes and returns the first item.",
+            "nums.append(nums.pop(0)) does both steps in one line."
+          ],
+          "solution": "nums = [1, 2, 3, 4, 5]\nnums.append(nums.pop(0))\nprint(nums)\n",
+          "expected_output": "[2, 3, 4, 5, 1]\n"
+        },
+        {
+          "id": "arrays-3",
+          "title": "Row and column sums of a grid",
+          "difficulty": "harder",
+          "task": "The grid is a 2D array. Print the sum of each row, then the sum of each column. Expected output:\nRow sums: [6, 15]\nColumn sums: [5, 7, 9]",
+          "starting_code": "grid = [\n    [1, 2, 3],\n    [4, 5, 6],\n]\n# Your code here\n",
+          "hints": [
+            "Rows are easy: each row is already a list you can sum.",
+            "For a column, you need item c from every row.",
+            "Use [sum(row[c] for row in grid) for c in range(len(grid[0]))] for the columns."
+          ],
+          "solution": "grid = [\n    [1, 2, 3],\n    [4, 5, 6],\n]\nrow_sums = [sum(row) for row in grid]\ncol_sums = [sum(row[c] for row in grid) for c in range(len(grid[0]))]\nprint(\"Row sums:\", row_sums)\nprint(\"Column sums:\", col_sums)\n",
+          "expected_output": "Row sums: [6, 15]\nColumn sums: [5, 7, 9]\n"
+        }
+      ],
+      "starter_output": "72\n[72, 85, 90, 64, 78]\n",
+      "uses_setup_code": false
+    },
+    {
+      "topic_slug": "linked-lists",
+      "starter_code": "# LinkedList is already defined for you (see Starter classes).\nll = LinkedList()\nll.append(\"A\")\nll.append(\"B\")\nll.push_front(\"Start\")\nprint(ll.to_list())\n# Try: find, insert_after, delete, reverse, len(ll)\n\n# Your code below:\n",
+      "challenges": [
+        {
+          "id": "linked-lists-1",
+          "title": "Build a list of colors",
+          "difficulty": "easy",
+          "task": "Use the LinkedList to add red, green and blue in that order, then print the list. Expected output: ['red', 'green', 'blue']",
+          "starting_code": "ll = LinkedList()\n# Your code here\n",
+          "hints": [
+            "Which method adds a node at the end?",
+            "append(value) adds at the end, so call it three times in order.",
+            "Finish with print(ll.to_list())."
+          ],
+          "solution": "ll = LinkedList()\nfor color in [\"red\", \"green\", \"blue\"]:\n    ll.append(color)\nprint(ll.to_list())\n",
+          "expected_output": "['red', 'green', 'blue']\n"
+        },
+        {
+          "id": "linked-lists-2",
+          "title": "Count the nodes yourself",
+          "difficulty": "medium",
+          "task": "Do not use len(). Walk the list from ll.head and count the nodes. Expected output: 4",
+          "starting_code": "ll = LinkedList()\nfor v in [\"a\", \"b\", \"c\", \"d\"]:\n    ll.append(v)\n# Your code here\n",
+          "hints": [
+            "Start at ll.head and follow .next until you reach None.",
+            "Use a while loop and a counter variable.",
+            "cur = ll.head, then while cur is not None: add 1 and move cur = cur.next."
+          ],
+          "solution": "ll = LinkedList()\nfor v in [\"a\", \"b\", \"c\", \"d\"]:\n    ll.append(v)\ncount = 0\ncur = ll.head\nwhile cur is not None:\n    count += 1\n    cur = cur.next\nprint(count)\n",
+          "expected_output": "4\n"
+        },
+        {
+          "id": "linked-lists-3",
+          "title": "Find the middle node",
+          "difficulty": "harder",
+          "task": "Print the value of the middle node of the list in one pass. Expected output: 3",
+          "starting_code": "ll = LinkedList()\nfor v in [1, 2, 3, 4, 5]:\n    ll.append(v)\n# Your code here\n",
+          "hints": [
+            "Use two pointers that move at different speeds.",
+            "One pointer moves 1 step and the other moves 2 steps each time.",
+            "When the fast pointer reaches the end, the slow pointer is in the middle."
+          ],
+          "solution": "ll = LinkedList()\nfor v in [1, 2, 3, 4, 5]:\n    ll.append(v)\nslow = fast = ll.head\nwhile fast is not None and fast.next is not None:\n    slow = slow.next\n    fast = fast.next.next\nprint(slow.value)\n",
+          "expected_output": "3\n"
+        }
+      ],
+      "starter_output": "['Start', 'A', 'B']\n",
+      "uses_setup_code": true
+    },
+    {
+      "topic_slug": "stack",
+      "starter_code": "# Stack: use a list with append (push) and pop.\nstack = []\nstack.append(\"a\")      # push\nstack.append(\"b\")\nprint(stack[-1])       # peek at the top\nprint(stack.pop())     # pop\nprint(stack)\n# Try: write a function that checks brackets\n\n# Your code below:\n",
+      "challenges": [
+        {
+          "id": "stack-1",
+          "title": "Reverse a word with a stack",
+          "difficulty": "easy",
+          "task": "Use a stack to reverse the word and print it. Expected output: kcats",
+          "starting_code": "text = \"stack\"\n# Your code here\n",
+          "hints": [
+            "Push every letter, then take them out again.",
+            "The last letter pushed is the first one popped.",
+            "Loop and append each letter, then pop until the stack is empty, building a new string."
+          ],
+          "solution": "text = \"stack\"\nstack = []\nfor ch in text:\n    stack.append(ch)\nresult = \"\"\nwhile stack:\n    result += stack.pop()\nprint(result)\n",
+          "expected_output": "kcats\n"
+        },
+        {
+          "id": "stack-2",
+          "title": "The back button",
+          "difficulty": "medium",
+          "task": "The stack holds visited pages. The user presses Back twice, and after each press you print the current page. Expected output:\nNow on: sports\nNow on: news",
+          "starting_code": "pages = [\"home\", \"news\", \"sports\", \"video\"]\n# Your code here\n",
+          "hints": [
+            "Going back means removing the current page from the top.",
+            "pop() removes the top page.",
+            "After each pop, the current page is pages[-1]."
+          ],
+          "solution": "pages = [\"home\", \"news\", \"sports\", \"video\"]\nfor _ in range(2):\n    pages.pop()\n    print(\"Now on:\", pages[-1])\n",
+          "expected_output": "Now on: sports\nNow on: news\n"
+        },
+        {
+          "id": "stack-3",
+          "title": "A postfix calculator",
+          "difficulty": "harder",
+          "task": "Evaluate the postfix expression using a stack. Numbers are pushed. An operator pops two numbers and pushes the result. Expected output: 14",
+          "starting_code": "expr = \"5 1 2 + 4 * + 3 -\"\n# Your code here\n",
+          "hints": [
+            "Split the text into tokens with expr.split().",
+            "If a token is a number, push it. If it is + - or *, pop two numbers.",
+            "The first number popped is b and the second is a, so calculate a - b, not b - a. Print the last item left on the stack."
+          ],
+          "solution": "expr = \"5 1 2 + 4 * + 3 -\"\nstack = []\nfor token in expr.split():\n    if token in (\"+\", \"-\", \"*\"):\n        b = stack.pop()\n        a = stack.pop()\n        if token == \"+\":\n            stack.append(a + b)\n        elif token == \"-\":\n            stack.append(a - b)\n        else:\n            stack.append(a * b)\n    else:\n        stack.append(int(token))\nprint(stack.pop())\n",
+          "expected_output": "14\n"
+        }
+      ],
+      "starter_output": "b\nb\n['a']\n",
+      "uses_setup_code": false
+    },
+    {
+      "topic_slug": "queue",
+      "starter_code": "# Queue: use collections.deque.\nfrom collections import deque\n\nline = deque([\"Ana\", \"Ben\"])\nline.append(\"Cho\")         # join the back\nprint(line.popleft())      # serve the front\nprint(list(line))\n# Try: rotate, appendleft, deque(maxlen=3), heapq\n\n# Your code below:\n",
+      "challenges": [
+        {
+          "id": "queue-1",
+          "title": "Serve the line",
+          "difficulty": "easy",
+          "task": "Serve everyone in order. Print one line per person. Expected output:\nServed: Ana\nServed: Ben\nServed: Cho",
+          "starting_code": "from collections import deque\nline = deque([\"Ana\", \"Ben\", \"Cho\"])\n# Your code here\n",
+          "hints": [
+            "The first person who joined is served first.",
+            "popleft() takes the person at the front.",
+            "Use while line: to keep serving until the line is empty."
+          ],
+          "solution": "from collections import deque\nline = deque([\"Ana\", \"Ben\", \"Cho\"])\nwhile line:\n    print(\"Served:\", line.popleft())\n",
+          "expected_output": "Served: Ana\nServed: Ben\nServed: Cho\n"
+        },
+        {
+          "id": "queue-2",
+          "title": "Hot potato",
+          "difficulty": "medium",
+          "task": "Each round, move the first two players to the back (rotate), then the player at the front is out. Print each player who is out, and the winner at the end. Expected output:\nOut: Cho\nOut: Ben\nOut: Dev\nWinner: Ana",
+          "starting_code": "from collections import deque\nplayers = deque([\"Ana\", \"Ben\", \"Cho\", \"Dev\"])\n# Your code here\n",
+          "hints": [
+            "Repeat while more than one player is left.",
+            "deque.rotate(-2) moves the first two items to the back.",
+            "After rotating, popleft() gives the player who is out. Print the last remaining player as the winner."
+          ],
+          "solution": "from collections import deque\nplayers = deque([\"Ana\", \"Ben\", \"Cho\", \"Dev\"])\nwhile len(players) > 1:\n    players.rotate(-2)\n    print(\"Out:\", players.popleft())\nprint(\"Winner:\", players[0])\n",
+          "expected_output": "Out: Cho\nOut: Ben\nOut: Dev\nWinner: Ana\n"
+        },
+        {
+          "id": "queue-3",
+          "title": "Most urgent tasks first",
+          "difficulty": "harder",
+          "task": "Use a priority queue (heapq) to print the names of the 2 most urgent tasks. A smaller number means more urgent. Expected output:\ndeploy\nfix bug",
+          "starting_code": "import heapq\ntasks = [(3, \"email\"), (1, \"fix bug\"), (2, \"meeting\"), (1, \"deploy\")]\n# Your code here\n",
+          "hints": [
+            "heapq works on a list and always gives the smallest item first.",
+            "Call heapq.heapify(tasks), then heappop twice.",
+            "Two tasks tie at priority 1, so Python compares the names: deploy comes before fix bug."
+          ],
+          "solution": "import heapq\ntasks = [(3, \"email\"), (1, \"fix bug\"), (2, \"meeting\"), (1, \"deploy\")]\nheapq.heapify(tasks)\nfor _ in range(2):\n    priority, name = heapq.heappop(tasks)\n    print(name)\n",
+          "expected_output": "deploy\nfix bug\n"
+        }
+      ],
+      "starter_output": "Ana\n['Ben', 'Cho']\n",
+      "uses_setup_code": false
+    },
+    {
+      "topic_slug": "trees",
+      "starter_code": "# BST (a binary search tree) is already defined for you (see Starter classes).\nt = BST()\nfor v in [50, 30, 70, 20, 40]:\n    t.insert(v)\nprint(t.inorder())\nprint(t.contains(40), t.height())\n# Try: preorder, level_order, minimum, maximum, size\n\n# Your code below:\n",
+      "challenges": [
+        {
+          "id": "trees-1",
+          "title": "Sorted output from a tree",
+          "difficulty": "easy",
+          "task": "Insert the numbers into the BST, then print them in sorted order. Expected output: [4, 5, 6, 7, 15, 23, 71]",
+          "starting_code": "t = BST()\nvalues = [15, 6, 23, 4, 7, 71, 5]\n# Your code here\n",
+          "hints": [
+            "Insert every value first.",
+            "Which traversal of a search tree gives sorted order?",
+            "Loop with t.insert(v), then print(t.inorder())."
+          ],
+          "solution": "t = BST()\nvalues = [15, 6, 23, 4, 7, 71, 5]\nfor v in values:\n    t.insert(v)\nprint(t.inorder())\n",
+          "expected_output": "[4, 5, 6, 7, 15, 23, 71]\n"
+        },
+        {
+          "id": "trees-2",
+          "title": "Count the leaves",
+          "difficulty": "medium",
+          "task": "Finish the recursive function that counts nodes with no children. Expected output: 4",
+          "starting_code": "t = BST()\nfor v in [8, 3, 10, 1, 6, 14, 4, 7, 13]:\n    t.insert(v)\n\ndef count_leaves(node):\n    # Your code here\n    pass\n\nprint(count_leaves(t.root))\n",
+          "hints": [
+            "Start with the base case: an empty node has 0 leaves.",
+            "A node with no left and no right child is a leaf: return 1.",
+            "Otherwise add the leaves of the left subtree and the right subtree."
+          ],
+          "solution": "t = BST()\nfor v in [8, 3, 10, 1, 6, 14, 4, 7, 13]:\n    t.insert(v)\n\ndef count_leaves(node):\n    if node is None:\n        return 0\n    if node.left is None and node.right is None:\n        return 1\n    return count_leaves(node.left) + count_leaves(node.right)\n\nprint(count_leaves(t.root))\n",
+          "expected_output": "4\n"
+        },
+        {
+          "id": "trees-3",
+          "title": "Find the height yourself",
+          "difficulty": "harder",
+          "task": "Do not use t.height(). Write a recursive function that returns the height (edges on the longest path from the root). Expected output: 3",
+          "starting_code": "t = BST()\nfor v in [8, 3, 10, 1, 6, 14, 4, 7, 13]:\n    t.insert(v)\n\ndef my_height(node):\n    # Your code here\n    pass\n\nprint(my_height(t.root))\n",
+          "hints": [
+            "An empty tree has height -1, so a single node has height 0.",
+            "The height of a node is 1 plus the bigger height of its two children.",
+            "return 1 + max(my_height(node.left), my_height(node.right))"
+          ],
+          "solution": "t = BST()\nfor v in [8, 3, 10, 1, 6, 14, 4, 7, 13]:\n    t.insert(v)\n\ndef my_height(node):\n    if node is None:\n        return -1\n    return 1 + max(my_height(node.left), my_height(node.right))\n\nprint(my_height(t.root))\n",
+          "expected_output": "3\n"
+        }
+      ],
+      "starter_output": "[20, 30, 40, 50, 70]\nTrue 2\n",
+      "uses_setup_code": true
+    },
+    {
+      "topic_slug": "searching-sorting",
+      "starter_code": "# Searching and sorting with built-in tools.\nimport bisect\n\nnums = [42, 7, 19, 3, 25]\nprint(sorted(nums))\nprint(19 in nums)\nprint(bisect.bisect_left(sorted(nums), 19))\n# Try: sort with key=, write your own binary search\n\n# Your code below:\n",
+      "challenges": [
+        {
+          "id": "searching-sorting-1",
+          "title": "Linear search with a counter",
+          "difficulty": "easy",
+          "task": "Search for 42 one item at a time. Print the index and how many checks it took. Expected output: Found 42 at index 2 after 3 checks",
+          "starting_code": "items = [8, 15, 42, 4, 23, 16]\ntarget = 42\n# Your code here\n",
+          "hints": [
+            "Loop through the list and count each check.",
+            "enumerate(items) gives you the index and the value.",
+            "Stop with break when the value equals the target, then print the message."
+          ],
+          "solution": "items = [8, 15, 42, 4, 23, 16]\ntarget = 42\nchecks = 0\nfor i, x in enumerate(items):\n    checks += 1\n    if x == target:\n        print(f\"Found {target} at index {i} after {checks} checks\")\n        break\n",
+          "expected_output": "Found 42 at index 2 after 3 checks\n"
+        },
+        {
+          "id": "searching-sorting-2",
+          "title": "Binary search from scratch",
+          "difficulty": "medium",
+          "task": "Search the sorted list for 23 with binary search. Print the index and the number of checks. Expected output: Found 23 at index 5 in 3 checks",
+          "starting_code": "items = [2, 5, 8, 12, 16, 23, 38, 56, 72, 91]\ntarget = 23\n# Your code here\n",
+          "hints": [
+            "Keep two positions, low and high, around the part of the list still possible.",
+            "Look at the middle: mid = (low + high) // 2. Compare it with the target.",
+            "If the middle is too small, set low = mid + 1. If too big, set high = mid - 1. Count each middle you look at."
+          ],
+          "solution": "items = [2, 5, 8, 12, 16, 23, 38, 56, 72, 91]\ntarget = 23\nlow, high = 0, len(items) - 1\nchecks = 0\nwhile low <= high:\n    mid = (low + high) // 2\n    checks += 1\n    if items[mid] == target:\n        print(f\"Found {target} at index {mid} in {checks} checks\")\n        break\n    elif items[mid] < target:\n        low = mid + 1\n    else:\n        high = mid - 1\n",
+          "expected_output": "Found 23 at index 5 in 3 checks\n"
+        },
+        {
+          "id": "searching-sorting-3",
+          "title": "Sort by two rules",
+          "difficulty": "medium",
+          "task": "Sort the students by score from highest to lowest. Students with the same score are sorted by name from A to Z. Print one line per student. Expected output:\nAna 90\nCho 90\nBen 85\nDev 85",
+          "starting_code": "students = [(\"Ana\", 90), (\"Ben\", 85), (\"Cho\", 90), (\"Dev\", 85)]\n# Your code here\n",
+          "hints": [
+            "sorted() accepts a key function that tells it what to sort by.",
+            "A key can be a tuple: the first value decides, and the second breaks ties.",
+            "Use key=lambda s: (-s[1], s[0]). The minus sign makes higher scores come first."
+          ],
+          "solution": "students = [(\"Ana\", 90), (\"Ben\", 85), (\"Cho\", 90), (\"Dev\", 85)]\nfor name, score in sorted(students, key=lambda s: (-s[1], s[0])):\n    print(name, score)\n",
+          "expected_output": "Ana 90\nCho 90\nBen 85\nDev 85\n"
+        },
+        {
+          "id": "searching-sorting-4",
+          "title": "Write bubble sort",
+          "difficulty": "harder",
+          "task": "Write bubble sort yourself. Print the sorted list and the number of swaps. Expected output:\nSorted: [1, 2, 4, 5, 8]\nSwaps: 4",
+          "starting_code": "nums = [5, 1, 4, 2, 8]\nswaps = 0\n# Your code here\n",
+          "hints": [
+            "Compare each pair of neighbors and swap them if they are in the wrong order.",
+            "Use a loop inside a loop. Each pass can stop one item earlier, because the biggest value has bubbled to the end.",
+            "Swap with nums[j], nums[j + 1] = nums[j + 1], nums[j] and add 1 to swaps each time."
+          ],
+          "solution": "nums = [5, 1, 4, 2, 8]\nswaps = 0\nn = len(nums)\nfor i in range(n - 1):\n    for j in range(n - 1 - i):\n        if nums[j] > nums[j + 1]:\n            nums[j], nums[j + 1] = nums[j + 1], nums[j]\n            swaps += 1\nprint(\"Sorted:\", nums)\nprint(\"Swaps:\", swaps)\n",
+          "expected_output": "Sorted: [1, 2, 4, 5, 8]\nSwaps: 4\n"
+        }
+      ],
+      "starter_output": "[3, 7, 19, 25, 42]\nTrue\n2\n",
+      "uses_setup_code": false
+    }
+  ]
+}
