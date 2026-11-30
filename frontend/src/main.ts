@@ -143,7 +143,7 @@ function setAccountMode(mode: 'register' | 'signin'): void {
 function startGuest(): void {
   if (!saveProfile()) return;
   state.isGuest = true;
-  state.points = 0;
+  state.points = 100;
   setGuestSession(true);
   updateHud(state.points);
   enterClassroom(state.displayName);
@@ -272,8 +272,10 @@ app.innerHTML = `
               <p class="mt-1 text-xs font-semibold tracking-wide text-[#9a7a3f]">FIFO: first in, first out</p>
               <p id="canteen-queue-hint" class="mt-2 text-xs leading-5 text-[#61738b]">Walk to the end of the line and press E to join. Escape leaves the queue.</p>
             </div>
+            <p id="canteen-points" class="mt-4 rounded-xl bg-[#eaf6ef] px-4 py-3 text-sm font-bold text-[#238265]" aria-live="polite">100 points to spend</p>
             <h2 id="shop-title" class="mt-4 text-2xl font-bold">Find your next treat.</h2>
             <p id="shop-instructions" class="mt-2 text-sm leading-6 text-[#61738b]">Prices come from the server. Buy only what you can afford.</p>
+            <p class="mt-4 text-xs font-bold uppercase tracking-wide text-[#61738b]">Menu · select Buy</p>
             <div id="shop-items" class="mt-5 space-y-3"></div>
             <p id="shop-message" class="mt-4 hidden rounded-xl bg-[#f7fafc] p-3 text-sm leading-6 text-[#61738b]" role="status"></p>
             <button id="back-classroom" class="mt-3 w-full rounded-xl px-4 py-2 text-sm font-semibold text-[#61738b] hover:bg-[#f7fafc]">Back to classroom</button>
@@ -325,7 +327,7 @@ window.addEventListener('request-signin', () => {
   document.querySelector<HTMLElement>('#home')?.classList.remove('quiz-page-hidden');
   const content = document.createElement('div');
   const message = document.createElement('p');
-  message.textContent = 'Sign in to save progress and buy snacks.';
+  message.textContent = 'Sign in to save your progress.';
   const signIn = document.createElement('button');
   signIn.type = 'button';
   signIn.className = 'mt-5 rounded-xl bg-[#3375cb] px-5 py-3 font-semibold text-white';
@@ -466,12 +468,9 @@ const syncScene = (): void => {
   if (canteen && !wasInCanteen) {
     // Entering the canteen: pull the balance and the menu from the server before drawing.
     wasInCanteen = true;
-    if (isGuestSession()) showShopSignIn();
-    else {
-      shopMessage('');
-      void refreshPoints();
-      void loadShop();
-    }
+    shopMessage('');
+    void refreshPoints();
+    void loadShop();
   } else if (!canteen) {
     wasInCanteen = false;
   }
@@ -514,16 +513,9 @@ function shopMessage(text: string, isError = false): void {
   element.classList.toggle('text-[#61738b]', !isError);
 }
 
-function showShopSignIn(): void {
-  shopMessage('Sign in to spend points and buy snacks.');
-  const message = document.querySelector<HTMLElement>('#shop-message');
-  if (!message || message.querySelector('button')) return;
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'ml-2 rounded-lg bg-[#3375cb] px-3 py-1 font-semibold text-white';
-  button.textContent = 'Sign in';
-  button.addEventListener('click', () => window.dispatchEvent(new Event('request-signin')));
-  message.append(button);
+function updateCanteenPoints(points: number): void {
+  const balance = document.querySelector<HTMLElement>('#canteen-points');
+  if (balance) balance.textContent = `${points} points to spend`;
 }
 
 /** Rebuild the menu from the server's items and prices. Buy is disabled when unaffordable. */
@@ -531,7 +523,27 @@ function renderShop(): void {
   const list = document.querySelector<HTMLElement>('#shop-items');
   if (!list) return;
   list.replaceChildren();
-  for (const item of shopItems) {
+  if (!selectedShop) {
+    const prompt = document.createElement('p');
+    prompt.className = 'rounded-xl border border-dashed border-[#dfe6ee] p-4 text-sm text-[#61738b]';
+    prompt.textContent = 'Join a stall’s line. Its menu and Buy buttons appear when it’s your turn.';
+    list.append(prompt);
+    return;
+  }
+  const itemPatterns: Record<CanteenShop['id'], RegExp> = {
+    juice: /juice|drink/i,
+    sandwich: /sandwich|lunch/i,
+    cookies: /cookie|snack|cake/i,
+  };
+  const stallItems = shopItems.filter((item) => itemPatterns[selectedShop!.id].test(item.name));
+  if (stallItems.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'rounded-xl bg-[#f7fafc] p-4 text-sm text-[#61738b]';
+    empty.textContent = 'No items are available at this stall right now.';
+    list.append(empty);
+    return;
+  }
+  for (const item of stallItems) {
     const affordable = state.points >= item.cost;
     const row = document.createElement('div');
     row.className = 'flex items-center justify-between gap-3 rounded-[14px] bg-[#f7fafc] p-3';
@@ -559,11 +571,11 @@ function renderShop(): void {
 }
 
 async function refreshPoints(): Promise<void> {
-  if (isGuestSession()) return;
   try {
     const { points } = await getPoints();
     state.points = points;
     updateHud(state.points);
+    updateCanteenPoints(state.points);
     renderShop();
   } catch {
     // Keep the last known value; the server will correct it on the next successful call.
@@ -571,7 +583,6 @@ async function refreshPoints(): Promise<void> {
 }
 
 async function loadShop(): Promise<void> {
-  if (isGuestSession()) return;
   try {
     shopItems = await getItems();
     window.dispatchEvent(new CustomEvent('canteen-menu-updated', { detail: shopItems }));
@@ -584,10 +595,6 @@ async function loadShop(): Promise<void> {
 }
 
 async function buyItemById(item: Item): Promise<void> {
-  if (isGuestSession()) {
-    window.dispatchEvent(new Event('request-signin'));
-    return;
-  }
   if (buying) return;
   buying = true;
   renderShop();
@@ -595,6 +602,7 @@ async function buyItemById(item: Item): Promise<void> {
     const result = await buyItem(item.id);
     state.points = result.totalPoints; // the server's new balance is the only source of truth
     updateHud(state.points);
+    updateCanteenPoints(state.points);
     window.dispatchEvent(new CustomEvent('snack-purchased', { detail: item.name }));
     playSuccess();
     shopMessage(result.message);
@@ -610,10 +618,6 @@ async function buyItemById(item: Item): Promise<void> {
 
 /** Pressing E at a counter: bring the server-driven shop panel up and put focus in it. */
 function openShopPanel(): void {
-  if (isGuestSession()) {
-    showShopSignIn();
-    return;
-  }
   shopMessage('');
   void refreshPoints();
   void loadShop();
@@ -632,6 +636,7 @@ window.addEventListener('shop-selected', (event: Event) => {
   document.querySelector<HTMLElement>('#shop-instructions')!.textContent = selectedShop
     ? `${selectedShop.item} · choose an item below and press Buy.`
     : 'Prices come from the server. Buy only what you can afford.';
+  renderShop();
   if (selectedShop) openShopPanel();
 });
 
