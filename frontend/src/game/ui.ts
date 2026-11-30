@@ -3,43 +3,56 @@ import type { GameState } from './types';
 let modalRoot: HTMLElement | null = null;
 let appRoot: HTMLElement | null = null;
 let state: GameState | null = null;
+let modalCloseCallback: (() => void) | null = null;
+
+type ModalOptions = { size?: 'default' | 'large'; onClose?: () => void };
 
 export function bindUi(root: HTMLElement, gameState: GameState): void {
   appRoot = root;
   state = gameState;
 }
 
-export function showModal(title: string, content: HTMLElement): void {
+export function showModal(title: string, content: HTMLElement, options: ModalOptions = {}): void {
   if (!appRoot || !state) return;
-  closeModal();
+  closeModal(false);
   state.modalOpen = true;
   modalRoot = document.createElement('div');
   modalRoot.className = 'fixed inset-0 z-50 flex items-center justify-center bg-[#172b45]/45 p-4';
   modalRoot.setAttribute('role', 'presentation');
   const card = document.createElement('section');
-  card.className = 'w-full max-w-lg rounded-2xl border border-[#dfe6ee] bg-white p-7 shadow-2xl';
+  card.className = options.size === 'large'
+    ? 'max-h-[92vh] w-full max-w-[min(96vw,1180px)] overflow-y-auto rounded-2xl border border-[#dfe6ee] bg-white p-4 shadow-2xl sm:p-6 lg:p-8'
+    : 'w-full max-w-[min(90vw,900px)] rounded-2xl border border-[#dfe6ee] bg-white p-7 shadow-2xl';
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-modal', 'true');
+  card.tabIndex = -1;
   const heading = document.createElement('h2');
   heading.className = 'text-2xl font-bold text-[#172b45]';
   heading.textContent = title;
-  content.classList.add('mt-3', 'text-base', 'leading-7', 'text-[#61738b]');
+  content.classList.add('mt-3', 'text-base', 'lg:text-lg', 'xl:text-xl', 'leading-7', 'text-[#61738b]');
+  if (options.size === 'large') content.classList.add('max-h-[68vh]', 'overflow-y-auto', 'pr-1');
   const close = document.createElement('button');
   close.className = 'mt-6 rounded-xl bg-[#3375cb] px-5 py-3 font-semibold text-white hover:bg-[#2865b2]';
   close.textContent = 'Close';
-  close.addEventListener('click', closeModal);
+  close.addEventListener('click', () => closeModal());
   card.append(heading, content, close);
   modalRoot.append(card);
   modalRoot.addEventListener('click', (event) => {
     if (event.target === modalRoot) closeModal();
   });
   appRoot.append(modalRoot);
+  modalCloseCallback = options.onClose ?? null;
+  const firstFocusable = card.querySelector<HTMLElement>('button:not(:disabled), input:not(:disabled), a[href]');
+  (firstFocusable ?? card).focus({ preventScroll: true });
 }
 
-export function closeModal(): void {
+export function closeModal(notify = true): void {
   modalRoot?.remove();
   modalRoot = null;
   if (state) state.modalOpen = false;
+  const callback = modalCloseCallback;
+  modalCloseCallback = null;
+  if (notify) callback?.();
 }
 
 function placeholder(title: string, message: string): void {
@@ -65,4 +78,6 @@ export function goToCanteen(): void {
 export function updateHud(points: number): void {
   const score = document.querySelector<HTMLElement>('[data-points]');
   if (score) score.textContent = `Points: ${points}`;
+  const gameScore = document.querySelector<HTMLElement>('#game-points');
+  if (gameScore) gameScore.textContent = `Points: ${points}`;
 }

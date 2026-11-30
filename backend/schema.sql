@@ -13,7 +13,12 @@ CREATE TABLE IF NOT EXISTS topics (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   title TEXT NOT NULL,
   owner_id INTEGER NULL REFERENCES users(id),
-  is_public INTEGER NOT NULL DEFAULT 1
+  is_public INTEGER NOT NULL DEFAULT 1,
+  slug TEXT,
+  description TEXT NOT NULL DEFAULT '',
+  order_no INTEGER NOT NULL DEFAULT 0,
+  useful_methods TEXT NOT NULL DEFAULT '[]',
+  methods_setup_code TEXT NOT NULL DEFAULT ''
 );
 
 -- Bookshelf: lesson content belonging to a topic, displayed in order_no order.

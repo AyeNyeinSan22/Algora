@@ -1,0 +1,2 @@
+import type { RoomConfig } from '../../types';
+export const canteenRoom: RoomConfig = { background:'canteen-room.svg',spawn:{x:454,y:418},obstacles:[{x:74,y:61,w:218,h:207},{x:371,y:61,w:218,h:207},{x:668,y:61,w:218,h:207},{x:76,y:390,w:180,h:70},{x:704,y:390,w:180,h:70}],zones:[{id:'canteen-exit',label:'Classroom exit',x:326,y:473,w:90,h:52,onInteract:()=>window.dispatchEvent(new Event('go-home'))}] };

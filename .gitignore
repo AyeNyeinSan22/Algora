@@ -7,3 +7,6 @@ __pycache__/
 .env
 frontend/dist/
 static/dist/
+.DS_Store
+frontend/public/data/
+frontend/tsconfig.tsbuildinfo

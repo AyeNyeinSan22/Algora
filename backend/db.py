@@ -21,6 +21,19 @@ def init_db() -> None:
     db = get_db()
     schema = Path(__file__).with_name('schema.sql').read_text(encoding='utf-8')
     db.executescript(schema)
+    # Add seed metadata to databases created before the JSON lesson seed existed.
+    topic_columns = {row['name'] for row in db.execute('PRAGMA table_info(topics)')}
+    migrations = {
+        'slug': 'TEXT',
+        'description': "TEXT NOT NULL DEFAULT ''",
+        'order_no': 'INTEGER NOT NULL DEFAULT 0',
+        'useful_methods': "TEXT NOT NULL DEFAULT '[]'",
+        'methods_setup_code': "TEXT NOT NULL DEFAULT ''",
+    }
+    for name, definition in migrations.items():
+        if name not in topic_columns:
+            db.execute(f'ALTER TABLE topics ADD COLUMN {name} {definition}')
+    db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_topics_slug ON topics(slug) WHERE slug IS NOT NULL')
     db.commit()
 
 
