@@ -11,6 +11,7 @@ type ShelfLabel = { zone: InteractZone; element: HTMLDivElement; progress: HTMLS
 
 export class LibraryScene extends WalkableScene {
   private readonly labels: ShelfLabel[];
+  private readonly searchContainer: HTMLDivElement;
   private readonly searchElement: HTMLElement;
   private readonly refreshVisibleLabels = (): void => {
     if (!this.labelLayer.classList.contains('hidden')) this.renderLabels();
@@ -28,9 +29,23 @@ export class LibraryScene extends WalkableScene {
     super(libraryRoom, state, badge, openStudyPanel, closeStudyPanel);
     preloadPython();
     window.addEventListener('game-scene-change', this.handleSceneChange);
+    this.searchContainer = document.createElement('div');
+    this.searchContainer.className = 'pointer-events-auto absolute left-1/2 top-4 z-10 flex -translate-x-1/2 flex-col items-center gap-2';
+    const searchToggle = document.createElement('button');
+    searchToggle.type = 'button';
+    searchToggle.className = 'rounded-full border border-[#dfe6ee] bg-white/95 px-4 py-1.5 text-xs font-semibold text-[#172b45] shadow-sm hover:bg-[#eaf2ff] sm:text-sm';
+    searchToggle.textContent = 'Search library';
+    searchToggle.setAttribute('aria-expanded', 'false');
     this.searchElement = createLibrarySearch(openLibrarySuggestion);
-    this.searchElement.classList.add('absolute', 'left-4', 'top-14', 'z-10');
-    labelLayer.append(this.searchElement);
+    this.searchElement.classList.add('hidden');
+    searchToggle.addEventListener('click', () => {
+      const opening = this.searchElement.classList.contains('hidden');
+      this.searchElement.classList.toggle('hidden', !opening);
+      searchToggle.setAttribute('aria-expanded', String(opening));
+      if (opening) this.searchElement.querySelector<HTMLInputElement>('input')?.focus();
+    });
+    this.searchContainer.append(searchToggle, this.searchElement);
+    labelLayer.append(this.searchContainer);
     this.labels = libraryRoom.zones.flatMap((zone) => {
       const slug = zone.debugLabel;
       if (!slug) return [];
@@ -38,19 +53,19 @@ export class LibraryScene extends WalkableScene {
       if (!topic) return [];
 
       const pill = document.createElement('div');
-      pill.className = 'absolute flex min-w-0 items-center gap-1 rounded-full border border-[#dfe6ee] bg-white/95 px-1.5 py-1 text-xs font-semibold text-[#172b45] shadow-sm lg:text-sm';
+      pill.className = 'absolute flex -translate-x-1/2 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-[#dfe6ee] bg-white/95 px-2 py-1 text-[10px] font-semibold leading-none text-[#172b45] shadow-sm sm:text-[11px]';
       pill.setAttribute('aria-label', topic.title);
       pill.style.boxSizing = 'border-box';
-      pill.style.height = '26px';
+      pill.style.height = '24px';
 
       const dot = document.createElement('span');
       dot.className = 'size-1.5 shrink-0 rounded-full';
       dot.style.backgroundColor = TOPIC_COLORS[slug as TopicSlug];
       const title = document.createElement('span');
-      title.className = 'min-w-0 flex-1 truncate text-xs lg:text-sm';
+      title.className = 'whitespace-nowrap';
       title.textContent = SHORT_TITLES[slug as TopicSlug] ?? topic.title;
       const progress = document.createElement('span');
-      progress.className = 'shrink-0 text-[9px] lg:text-[10px]';
+      progress.className = 'shrink-0 text-[9px] text-[#61738b] sm:text-[10px]';
       pill.append(dot, title, progress);
       labelLayer.append(pill);
       return [{ zone, element: pill, progress }];
@@ -71,8 +86,35 @@ export class LibraryScene extends WalkableScene {
     window.removeEventListener('resize', this.refreshVisibleLabels);
     window.removeEventListener('library-progress-updated', this.refreshVisibleLabels);
     this.setVisible(false);
-    this.searchElement.remove();
+    this.searchContainer.remove();
     for (const label of this.labels) label.element.remove();
+  }
+
+  protected override drawUnderPlayer(ctx: CanvasRenderingContext2D): void {
+    for (const zone of libraryRoom.zones) {
+      if (zone.id !== 'door-classroom' && zone.id !== 'door-canteen') continue;
+      const { x, y, w, h, label } = zone;
+      ctx.save();
+      ctx.fillStyle = '#435c72';
+      ctx.beginPath();
+      ctx.roundRect(x - 4, y - 5, w + 8, h + 7, 8);
+      ctx.fill();
+      ctx.fillStyle = '#b4cfdc';
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 5);
+      ctx.fill();
+      ctx.fillStyle = '#f7fafc';
+      ctx.fillRect(x + 7, y + 6, w - 14, h - 6);
+      ctx.fillStyle = '#826018';
+      ctx.beginPath();
+      ctx.arc(x + w - 14, y + h / 2, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = '700 11px Inter, ui-sans-serif, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#172b45';
+      ctx.fillText(label.toUpperCase(), x + w / 2, y - 9);
+      ctx.restore();
+    }
   }
 
   override update(dt: number): void {
@@ -88,9 +130,9 @@ export class LibraryScene extends WalkableScene {
       const { zone } = label;
       const topicSlug = zone.debugLabel ?? '';
       const shelfHeight = zone.h - 30;
-      label.element.style.left = `${canvasRect.left - layerRect.left + zone.x * scale}px`;
+      label.element.style.left = `${canvasRect.left - layerRect.left + (zone.x + zone.w / 2) * scale}px`;
       label.element.style.top = `${canvasRect.top - layerRect.top + (zone.y + shelfHeight + 2) * scale}px`;
-      label.element.style.width = `${zone.w * scale}px`;
+      label.element.style.minWidth = `${zone.w * scale}px`;
       const data = topicProgress(topicSlug);
       label.progress.textContent = `${data.read}/${data.total}`;
     }

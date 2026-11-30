@@ -21,6 +21,7 @@ export class WalkableScene implements Scene {
   ctx.imageSmoothingEnabled=true;
   if(bg.complete&&bg.naturalWidth)ctx.drawImage(bg,0,0,W,H);
   for(const a of this.config.art??[]){const im=imageFor(a.file);ctx.imageSmoothingEnabled=!a.pixelArt;if(im.complete&&im.naturalWidth)ctx.drawImage(im,a.rect.x,a.rect.y,a.rect.w,a.rect.h);}
+  this.drawUnderPlayer(ctx);
   if(this.active){ctx.save();ctx.strokeStyle='#3375cb';ctx.lineWidth=3;ctx.setLineDash([8,5]);ctx.strokeRect(this.active.x,this.active.y,this.active.w,this.active.h);ctx.restore();}
   const avatar=imageFor('player.svg');ctx.imageSmoothingEnabled=false;
   if(avatar.complete&&avatar.naturalWidth)ctx.drawImage(avatar,this.player.x,this.player.y,SIZE.w,SIZE.h);else {ctx.fillStyle='#3375cb';ctx.fillRect(this.player.x,this.player.y,SIZE.w,SIZE.h);}
@@ -46,5 +47,6 @@ export class WalkableScene implements Scene {
    }
   }
  }
+ protected drawUnderPlayer(_ctx:CanvasRenderingContext2D):void {}
  private nearest():InteractZone|null { let best:InteractZone|null=null,d=Infinity;for(const z of this.config.zones){const body={...this.player,...SIZE};const gapX=Math.max(0,z.x-(body.x+body.w),body.x-(z.x+z.w)),gapY=Math.max(0,z.y-(body.y+body.h),body.y-(z.y+z.h)),n=Math.hypot(gapX,gapY);if((hit(body,z)||n<=28)&&n<d){best=z;d=n;}}return best; }
 }
