@@ -34,32 +34,18 @@ export class WalkableScene implements Scene {
   this.axis(dx,0);this.axis(0,dy);this.active=this.nearest();
  }
  private axis(dx:number,dy:number):void { const b={x:this.player.x+dx,y:this.player.y+dy,...SIZE}; const bounds=this.config.bounds??{x:0,y:0,w:W,h:H};if(b.x<bounds.x||b.y<bounds.y||b.x+b.w>bounds.x+(this.config.bounds?.w??W)||b.y+b.h>bounds.y+(this.config.bounds?.h??H)||this.config.obstacles.some(o=>hit(b,o)))return;this.player.x+=dx;this.player.y+=dy; }
- interact():void { if(this.state.modalOpen)return; if(this.seated){this.stand();return;} if(this.active?.debugLabel){this.active.onInteract();return;} const seat=this.config.seats?.find(s=>Math.hypot(this.player.x+30-s.x-s.w/2,this.player.y+47-s.y-s.h/2)<45);if(seat){this.standingPosition={...this.player};this.player={x:seat.seatX,y:seat.seatY};this.seated=seat.id;this.onSit(seat.id);return;}this.active?.onInteract(); }
+ interact():void { if(this.state.modalOpen)return; if(this.seated){this.stand();return;} if(this.active?.debugLabel){this.active.onInteract();return;} const seat=this.config.seats?.find(s=>Math.hypot(this.player.x+30-s.x-s.w/2,this.player.y+47-s.y-s.h/2)<45);if(seat){this.standingPosition={...this.player};this.player={x:seat.seatX,y:seat.seatY};this.facing=seat.facing;this.moving=false;this.walkTime=0;this.seated=seat.id;this.state.seated=true;this.onSit(seat.id);return;}this.active?.onInteract(); }
  escape():void { if(this.seated)this.stand(); }
  private stand():void { const id=this.seated;if(!id)return;if(this.standingPosition)this.player=this.standingPosition;this.standingPosition=null;this.seated=null;this.state.seated=false;this.onStand(id); }
  draw(ctx:CanvasRenderingContext2D):void {
   const bg=imageFor(this.config.background);
   ctx.imageSmoothingEnabled=true;
   if(bg.complete&&bg.naturalWidth)ctx.drawImage(bg,0,0,W,H);
+  if(this.seated)this.drawPlayer(ctx);
   for(const a of this.config.art??[]){const im=imageFor(a.file);ctx.imageSmoothingEnabled=!a.pixelArt;if(im.complete&&im.naturalWidth)ctx.drawImage(im,a.rect.x,a.rect.y,a.rect.w,a.rect.h);}
   this.drawUnderPlayer(ctx);
   if(this.active){ctx.save();ctx.strokeStyle='#3375cb';ctx.lineWidth=3;ctx.setLineDash([8,5]);ctx.strokeRect(this.active.x,this.active.y,this.active.w,this.active.h);ctx.restore();}
-  const stepPhase=this.moving?Math.floor(this.walkTime*9)%4:0;
-  const downSprite=this.facing==='down'&&this.moving&&stepPhase%2===1?readyImage('player/player_walk.png'):null;
-  const sprite=downSprite??readyImage(PLAYER_SPRITES[this.facing])??readyImage(PLAYER_SPRITES.down)??readyImage('player.svg');
-  ctx.imageSmoothingEnabled=true;
-  const bob=this.moving?Math.sin(this.walkTime*Math.PI*18)*2.5:0;
-  const tilt=this.moving?Math.sin(this.walkTime*Math.PI*18)*0.04:0;
-  ctx.save();
-  ctx.translate(this.player.x+SIZE.w/2,this.player.y+SIZE.h+bob);
-  ctx.rotate(tilt);
-  if(this.facing==='left'||(downSprite&&stepPhase===3))ctx.scale(-1,1);
-  if(sprite){
-   const fit=Math.min(SIZE.w/sprite.naturalWidth,SIZE.h/sprite.naturalHeight);
-   const drawW=sprite.naturalWidth*fit, drawH=sprite.naturalHeight*fit;
-   ctx.drawImage(sprite,-drawW/2,-drawH,drawW,drawH);
-  }else {ctx.fillStyle='#3375cb';ctx.fillRect(-SIZE.w/2,-SIZE.h,SIZE.w,SIZE.h);}
-  ctx.restore();
+  if(!this.seated)this.drawPlayer(ctx);
   if(this.debug){
    ctx.save();ctx.lineWidth=2;ctx.strokeStyle='#ef4444';
    for(const o of this.config.obstacles)ctx.strokeRect(o.x,o.y,o.w,o.h);
@@ -83,5 +69,26 @@ export class WalkableScene implements Scene {
   }
  }
  protected drawUnderPlayer(_ctx:CanvasRenderingContext2D):void {}
+ private drawPlayer(ctx:CanvasRenderingContext2D):void {
+  const stepPhase=this.moving?Math.floor(this.walkTime*9)%4:0;
+  const downSprite=this.facing==='down'&&this.moving&&stepPhase%2===1?readyImage('player/player_walk.png'):null;
+  const sprite=downSprite??readyImage(PLAYER_SPRITES[this.facing])??readyImage(PLAYER_SPRITES.down)??readyImage('player.svg');
+  ctx.imageSmoothingEnabled=true;
+  const bob=this.moving?Math.sin(this.walkTime*Math.PI*18)*2.5:0;
+  const tilt=this.moving?Math.sin(this.walkTime*Math.PI*18)*0.04:0;
+  const seatScale=this.seated?0.85:1;
+  const seatOffsetY=this.seated?8:0;
+  ctx.save();
+  ctx.translate(this.player.x+SIZE.w/2,this.player.y+SIZE.h+bob+seatOffsetY);
+  ctx.scale(seatScale,seatScale);
+  ctx.rotate(tilt);
+  if(this.facing==='left'||(downSprite&&stepPhase===3))ctx.scale(-1,1);
+  if(sprite){
+   const fit=Math.min(SIZE.w/sprite.naturalWidth,SIZE.h/sprite.naturalHeight);
+   const drawW=sprite.naturalWidth*fit, drawH=sprite.naturalHeight*fit;
+   ctx.drawImage(sprite,-drawW/2,-drawH,drawW,drawH);
+  }else {ctx.fillStyle='#3375cb';ctx.fillRect(-SIZE.w/2,-SIZE.h,SIZE.w,SIZE.h);}
+  ctx.restore();
+ }
  private nearest():InteractZone|null { let best:InteractZone|null=null,d=Infinity;for(const z of this.config.zones){const body={...this.player,...SIZE};const gapX=Math.max(0,z.x-(body.x+body.w),body.x-(z.x+z.w)),gapY=Math.max(0,z.y-(body.y+body.h),body.y-(z.y+z.h)),n=Math.hypot(gapX,gapY);if((hit(body,z)||n<=28)&&n<d){best=z;d=n;}}return best; }
 }

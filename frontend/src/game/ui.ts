@@ -18,7 +18,7 @@ export function showModal(title: string, content: HTMLElement, options: ModalOpt
   closeModal(false);
   state.modalOpen = true;
   modalRoot = document.createElement('div');
-  modalRoot.className = 'fixed inset-0 z-50 flex items-center justify-center bg-[#172b45]/45 p-4';
+  modalRoot.className = 'fixed inset-0 z-50 flex items-center justify-center bg-[#172b45]/45 p-4 opacity-0 transition-opacity duration-200 motion-reduce:transition-none';
   modalRoot.setAttribute('role', 'presentation');
   const card = document.createElement('section');
   card.className = options.size === 'large'
@@ -42,18 +42,42 @@ export function showModal(title: string, content: HTMLElement, options: ModalOpt
     if (event.target === modalRoot) closeModal();
   });
   appRoot.append(modalRoot);
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    modalRoot.classList.remove('opacity-0');
+    modalRoot.classList.add('opacity-100');
+  } else {
+    const activeModal = modalRoot;
+    window.requestAnimationFrame(() => {
+      activeModal.classList.remove('opacity-0');
+      activeModal.classList.add('opacity-100');
+    });
+  }
   modalCloseCallback = options.onClose ?? null;
   const firstFocusable = card.querySelector<HTMLElement>('button:not(:disabled), input:not(:disabled), a[href]');
   (firstFocusable ?? card).focus({ preventScroll: true });
 }
 
 export function closeModal(notify = true): void {
-  modalRoot?.remove();
+  const target = modalRoot;
   modalRoot = null;
   if (state) state.modalOpen = false;
   const callback = modalCloseCallback;
   modalCloseCallback = null;
-  if (notify) callback?.();
+  if (!target) {
+    if (notify) callback?.();
+    return;
+  }
+  if (!notify || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    target.remove();
+    if (notify) callback?.();
+    return;
+  }
+  target.classList.add('opacity-0', 'pointer-events-none');
+  target.classList.remove('opacity-100');
+  window.setTimeout(() => {
+    target.remove();
+    if (notify) callback?.();
+  }, 200);
 }
 
 function placeholder(title: string, message: string): void {
