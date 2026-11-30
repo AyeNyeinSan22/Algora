@@ -7,18 +7,14 @@ import { playground } from './playground';
 import { PLAYGROUND_STARTERS } from '../data/playgroundStarters';
 import { getPlaygroundDraft, setPlaygroundDraft } from '../data/playgroundStore';
 import { cancelPython } from '../runner/pyRunner';
-import { closeModal, showModal, updateHud } from '../game/ui';
-import type { GameState } from '../game/types';
+import { closeModal, showModal } from '../game/ui';
 
 export type NavState = { view: 'picker' | 'topic' | 'lesson'; topicSlug?: string; lessonId?: string; tab?: 'lessons' | 'toolbox' | 'playground' };
 
 const navigation = new Stack<NavState>();
-let gameState: GameState | null = null;
 let returnFocus: HTMLElement | null = null;
 let activeTopicSlug: string | null = null;
 let lastRenderedTopicTab: NavState['tab'] | null = null;
-
-export function bindLibraryState(state: GameState): void { gameState = state; }
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, classes = '', text?: string): HTMLElementTagNameMap[K] {
   const value = document.createElement(tag);
@@ -406,19 +402,14 @@ function lessonPage(id: LessonId): HTMLElement | undefined {
   controls.append(button('Back', 'rounded-lg border border-[#dfe6ee] px-3 py-2 text-sm font-semibold text-[#61738b]', back));
   controls.append(button('Close', 'rounded-lg border border-[#dfe6ee] px-3 py-2 text-sm font-semibold text-[#61738b]', () => closeModal()));
   const mark = button(progress.isDone(lesson.topic_slug, id) ? '✓ Marked as read' : 'Mark as read', 'rounded-lg bg-[#3375cb] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50', () => {}, progress.isDone(lesson.topic_slug, id));
-  const toast = node('span', 'hidden rounded-full bg-[#eaf6ef] px-3 py-1 text-sm font-semibold text-[#238265]', '+5 points');
   mark.addEventListener('click', () => {
+    // Points option (a): reading a lesson only records the Done checkmark in localStorage.
+    // The HUD reads its value from the server, so nothing is added to gameState here.
     if (!progress.markDone(lesson.topic_slug, id)) return;
     mark.textContent = '✓ Marked as read';
     mark.disabled = true;
-    if (gameState) {
-      gameState.points += 5;
-      updateHud(gameState.points);
-    }
-    toast.classList.remove('hidden');
-    window.setTimeout(() => toast.classList.add('hidden'), 1800);
   });
-  controls.append(mark, toast);
+  controls.append(mark);
   content.append(controls);
   return content;
 }
