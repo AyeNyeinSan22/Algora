@@ -3,6 +3,7 @@ import { SHELF_ORDER } from '../data/topicMeta';
 import { searchLibrary, type LibrarySuggestion } from '../data/searchLibrary';
 import { Stack } from '../ds/Stack';
 import { codeBox } from './codeBox';
+import { arrayVisualizer } from './arrayVisualizer';
 import { playground } from './playground';
 import { PLAYGROUND_STARTERS } from '../data/playgroundStarters';
 import { getPlaygroundDraft, setPlaygroundDraft } from '../data/playgroundStore';
@@ -484,6 +485,7 @@ function lessonPage(id: LessonId): HTMLElement | undefined {
   // ── Tab: Examples ──────────────────────────────────────────────────────────
   function buildExamplesPanel(): HTMLElement {
     const panel = node('div', 'space-y-3');
+    if (lesson.topic_slug === 'arrays') panel.append(arrayVisualizer());
     const examples = lesson.examples;
     if (!examples.length) {
       panel.append(node('p', 'text-sm text-[#61738b]', 'No examples.'));
