@@ -26,6 +26,22 @@ export const getLessons = (topicId: number): Promise<Lesson[]> => request('GET',
 export const getQuestions = (topicId: number): Promise<QuizQuestion[]> => request('GET', `/api/topics/${topicId}/questions`); // CHANGED: QuizQuestion[]
 export const getMixedQuestions = (): Promise<QuizQuestion[]> => request('GET', '/api/quiz/mixed/questions'); // NEW
 export const submitQuiz = (body: SubmitRequest): Promise<SubmitResponse> => request('POST', '/api/quiz/submit', body);
+export type MyQuiz = { id: number; title: string; questionCount: number };
+export type MyQuizQuestionSet = { quiz: Pick<MyQuiz, 'id' | 'title'>; questions: AdminQuestion[] };
+export type MyQuestionDraft = Pick<AdminQuestion, 'text' | 'options' | 'answerIndex' | 'explanation'>;
+export const getMyQuizzes = (): Promise<MyQuiz[]> => request('GET', '/api/my/quizzes');
+export const createMyQuiz = (title: string): Promise<MyQuiz> => request('POST', '/api/my/quizzes', { title });
+export const renameMyQuiz = (id: number, title: string): Promise<Pick<MyQuiz, 'id' | 'title'>> =>
+  request('PUT', `/api/my/quizzes/${id}`, { title });
+export const deleteMyQuiz = (id: number): Promise<{ message: string }> => request('DELETE', `/api/my/quizzes/${id}`);
+export const getMyQuizQuestions = (id: number): Promise<MyQuizQuestionSet> =>
+  request('GET', `/api/my/quizzes/${id}/questions`);
+export const createMyQuestion = (quizId: number, body: MyQuestionDraft): Promise<AdminQuestion> =>
+  request('POST', `/api/my/quizzes/${quizId}/questions`, body);
+export const updateMyQuestion = (id: number, body: MyQuestionDraft): Promise<AdminQuestion> =>
+  request('PUT', `/api/my/questions/${id}`, body);
+export const deleteMyQuestion = (id: number): Promise<{ message: string }> =>
+  request('DELETE', `/api/my/questions/${id}`);
 export const getItems = (): Promise<Item[]> => request('GET', '/api/canteen/items');
 export const buyItem = (itemId: number): Promise<BuyResponse> => request('POST', '/api/canteen/buy', { itemId });
 export const getPoints = (): Promise<{ points: number }> => request('GET', '/api/points');

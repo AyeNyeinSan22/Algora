@@ -110,8 +110,7 @@ export function openLessons(): void {
 }
 
 export function startQuiz(): void {
-  // Integration edit: the real Blackboard quiz lives in ../ui/quiz (Fhil's feature file).
-  // It draws into the shared modal itself, so nothing else here needs to change.
+  // Blackboard is now a full-page quiz experience instead of a shared modal.
   openQuiz();
 }
 
