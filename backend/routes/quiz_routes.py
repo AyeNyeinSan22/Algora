@@ -144,7 +144,6 @@ def mixed_questions():
 
 
 @bp.post('/api/quiz/submit')
-@login_required
 def submit():
     """Body for a topic quiz: {"topicId": 1, "answers": [{"questionId": 3, "answerIndex": 0}, ...]}
     Body for the mixed quiz: {"mixed": true, "answers": [...]}
