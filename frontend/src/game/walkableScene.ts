@@ -44,14 +44,16 @@ export class WalkableScene implements Scene {
   for(const a of this.config.art??[]){const im=imageFor(a.file);ctx.imageSmoothingEnabled=!a.pixelArt;if(im.complete&&im.naturalWidth)ctx.drawImage(im,a.rect.x,a.rect.y,a.rect.w,a.rect.h);}
   this.drawUnderPlayer(ctx);
   if(this.active){ctx.save();ctx.strokeStyle='#3375cb';ctx.lineWidth=3;ctx.setLineDash([8,5]);ctx.strokeRect(this.active.x,this.active.y,this.active.w,this.active.h);ctx.restore();}
-  const sprite=readyImage(PLAYER_SPRITES[this.facing])??readyImage(PLAYER_SPRITES.down)??readyImage('player.svg');
+  const stepPhase=this.moving?Math.floor(this.walkTime*9)%4:0;
+  const downSprite=this.facing==='down'&&this.moving&&stepPhase%2===1?readyImage('player/player_walk.png'):null;
+  const sprite=downSprite??readyImage(PLAYER_SPRITES[this.facing])??readyImage(PLAYER_SPRITES.down)??readyImage('player.svg');
   ctx.imageSmoothingEnabled=true;
   const bob=this.moving?Math.sin(this.walkTime*Math.PI*18)*2.5:0;
   const tilt=this.moving?Math.sin(this.walkTime*Math.PI*18)*0.04:0;
   ctx.save();
   ctx.translate(this.player.x+SIZE.w/2,this.player.y+SIZE.h+bob);
   ctx.rotate(tilt);
-  if(this.facing==='left')ctx.scale(-1,1);
+  if(this.facing==='left'||(downSprite&&stepPhase===3))ctx.scale(-1,1);
   if(sprite){
    const fit=Math.min(SIZE.w/sprite.naturalWidth,SIZE.h/sprite.naturalHeight);
    const drawW=sprite.naturalWidth*fit, drawH=sprite.naturalHeight*fit;
