@@ -1,4 +1,6 @@
 import './style.css';
+import { ApiError, getMe, login as apiLogin, logout as apiLogout } from './api';
+import { clearAllPlaygroundDrafts } from './data/playgroundStore';
 import { initHome } from './game/home';
 import type { CanteenShop, GameState } from './game/types';
 import { bindUi, updateHud } from './game/ui';
@@ -25,6 +27,7 @@ app.innerHTML = `
       </button>
     </div>
     <p data-points class="rounded-full bg-[#fff7d7] px-2 py-2 text-xs font-semibold text-[#826018] sm:px-4 sm:text-sm">Points: 100</p>
+    <button id="logout" class="hidden rounded-xl border border-[#dfe6ee] bg-white px-4 py-2 text-sm font-semibold text-[#61738b] hover:bg-[#f7fafc]">Log out</button>
   </header>
   <main>
     <section id="welcome" class="mx-auto grid max-w-6xl gap-8 px-5 py-10 lg:grid-cols-[1.2fr_.8fr] lg:items-center lg:py-16">
@@ -51,12 +54,16 @@ app.innerHTML = `
       </div>
       <div class="rounded-[24px] border border-[#dfe6ee] bg-white p-7 shadow-sm sm:p-10">
         <h2 class="text-3xl font-bold">Welcome, explorer.</h2>
-        <p class="mt-3 text-[#61738b]">Pick a username and make yourself at home.</p>
+        <p class="mt-3 text-[#61738b]">Sign in, or type a new name to create your account.</p>
         <label class="mt-9 block text-sm font-semibold" for="username">Username</label>
-        <input id="username" class="mt-3 w-full rounded-xl border border-[#3375cb] bg-[#f7fafc] px-4 py-4 text-lg outline-none focus:ring-2 focus:ring-[#3375cb]/30" value="alex" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" />
-        <p class="mt-2 text-sm text-[#61738b]">3–20 characters · letters, numbers and underscores</p>
-        <button id="enter" class="mt-7 w-full rounded-xl bg-[#3375cb] px-5 py-4 font-semibold text-white hover:bg-[#2865b2]">Enter classroom →</button>
-        <p class="mt-5 text-sm leading-6 text-[#61738b]">No password needed. Use the same username to return to your saved progress.</p>
+        <input id="username" class="mt-3 w-full rounded-xl border border-[#3375cb] bg-[#f7fafc] px-4 py-4 text-lg outline-none focus:ring-2 focus:ring-[#3375cb]/30" value="alex" minlength="2" maxlength="20" pattern="[A-Za-z0-9_]+" autocomplete="username" required />
+        <p class="mt-2 text-sm text-[#61738b]">2–20 characters · letters, numbers and underscores</p>
+        <label class="mt-5 block text-sm font-semibold" for="password">Password</label>
+        <input id="password" type="password" class="mt-3 w-full rounded-xl border border-[#3375cb] bg-[#f7fafc] px-4 py-4 text-lg outline-none focus:ring-2 focus:ring-[#3375cb]/30" minlength="6" autocomplete="current-password" required />
+        <p class="mt-2 text-sm text-[#61738b]">At least 6 characters. First time using a name? It creates the account.</p>
+        <p id="login-error" class="mt-4 hidden rounded-xl bg-[#fdecec] px-4 py-3 text-sm font-semibold text-[#b42318]" role="alert"></p>
+        <button id="enter" class="mt-7 w-full rounded-xl bg-[#3375cb] px-5 py-4 font-semibold text-white hover:bg-[#2865b2] disabled:cursor-not-allowed disabled:opacity-60">Enter classroom →</button>
+        <p class="mt-5 text-sm leading-6 text-[#61738b]">Use the same name and password to return to your saved points.</p>
       </div>
     </section>
     <section id="home" class="hidden px-4 pb-10 pt-7 sm:px-6 lg:px-10">
@@ -106,18 +113,94 @@ app.innerHTML = `
   </main>`;
 
 updateHud(state.points);
+
+const loginError = document.querySelector<HTMLElement>('#login-error');
 const enter = document.querySelector<HTMLButtonElement>('#enter');
-enter?.addEventListener('click', () => {
-  const input = document.querySelector<HTMLInputElement>('#username');
-  if (!input?.reportValidity()) return;
-  const name = input.value.trim();
+const logoutButton = document.querySelector<HTMLButtonElement>('#logout');
+let gameStarted = false;
+
+function showLoginError(message: string): void {
+  if (!loginError) return;
+  loginError.textContent = message;
+  loginError.classList.remove('hidden');
+}
+
+function clearLoginError(): void {
+  loginError?.classList.add('hidden');
+  if (loginError) loginError.textContent = '';
+}
+
+/** Turn a failed login into a sentence a student can act on. */
+function loginMessageOf(err: unknown): string {
+  if (err instanceof ApiError) return err.message;
+  if (err instanceof TypeError) return 'Cannot reach the server. Is the backend running?';
+  return err instanceof Error ? err.message : 'Sign in failed. Try again.';
+}
+
+function enterClassroom(name: string): void {
   document.querySelector<HTMLElement>('#scene-title')!.textContent = `Welcome back, ${name}.`;
   document.querySelector<HTMLElement>('#welcome')!.classList.add('hidden');
   document.querySelector<HTMLElement>('#home')!.classList.remove('hidden');
   document.querySelector<HTMLElement>('#nav-step')!.textContent = 'CLASSROOM';
+  logoutButton?.classList.remove('hidden');
   const canvas = document.querySelector<HTMLCanvasElement>('#game');
   const badge = document.querySelector<HTMLElement>('#zone-badge');
-  if (canvas && badge) initHome(canvas, state, badge);
+  // The canvas scene is built once; a later logout only hides it and clears state.
+  if (!gameStarted && canvas && badge) {
+    gameStarted = true;
+    initHome(canvas, state, badge);
+  }
+}
+
+enter?.addEventListener('click', () => {
+  const input = document.querySelector<HTMLInputElement>('#username');
+  const password = document.querySelector<HTMLInputElement>('#password');
+  if (!input?.reportValidity() || !password?.reportValidity()) return;
+  clearLoginError();
+  enter.disabled = true;
+  const originalLabel = enter.textContent;
+  enter.textContent = 'Signing in…';
+  void (async () => {
+    try {
+      await apiLogin(input.value.trim(), password.value);
+      const me = await getMe(); // the HUD shows the server's number, not a local guess
+      state.points = me.points;
+      updateHud(state.points);
+      enterClassroom(me.username);
+      password.value = '';
+    } catch (err) {
+      showLoginError(loginMessageOf(err));
+    } finally {
+      enter.disabled = false;
+      enter.textContent = originalLabel;
+    }
+  })();
+});
+
+logoutButton?.addEventListener('click', () => {
+  void (async () => {
+    try {
+      await apiLogout();
+    } catch {
+      // Even if the server call fails, drop the local session so the screen is safe to show.
+    }
+    // Clear in-memory state: points back to the default, shop selection gone, drafts forgotten.
+    state.points = 100;
+    state.scene = 'home';
+    state.modalOpen = false;
+    state.seated = false;
+    selectedShop = null;
+    rewardCollected = false;
+    clearAllPlaygroundDrafts();
+    updateHud(state.points);
+    window.dispatchEvent(new CustomEvent('shop-selected', { detail: null }));
+    document.querySelector<HTMLElement>('#home')!.classList.add('hidden');
+    document.querySelector<HTMLElement>('#welcome')!.classList.remove('hidden');
+    document.querySelector<HTMLElement>('#nav-step')!.textContent = 'WELCOME';
+    logoutButton.classList.add('hidden');
+    clearLoginError();
+    document.querySelector<HTMLInputElement>('#password')?.focus();
+  })();
 });
 
 const syncScene = (): void => {

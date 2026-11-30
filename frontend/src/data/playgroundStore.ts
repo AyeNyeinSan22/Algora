@@ -44,3 +44,10 @@ export function clearPlaygroundDraft(topicSlug: string): void {
   drafts.delete(topicSlug);
   persistDrafts();
 }
+
+/** Sign-out: forget every draft so the next student on this browser starts clean. */
+export function clearAllPlaygroundDrafts(): void {
+  loadDrafts();
+  drafts.clear();
+  persistDrafts();
+}
