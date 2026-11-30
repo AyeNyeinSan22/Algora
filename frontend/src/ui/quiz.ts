@@ -138,16 +138,23 @@ export function startQuiz(options: QuizOptions = {}): void {
       ['chalkboard', 'Chalkboard'],
     ];
     const wrap = h('div', compact ? 'quiz-style-picker quiz-style-picker-compact' : 'quiz-style-picker');
+    wrap.setAttribute('role', 'tablist');
+    wrap.setAttribute('aria-label', 'Quiz style');
     for (const [value, label] of labels) {
       const item = h('button', `quiz-style-choice ${style === value ? 'is-active' : ''}`, label);
       item.type = 'button';
-      item.setAttribute('aria-pressed', String(style === value));
+      item.setAttribute('role', 'tab');
+      item.setAttribute('aria-selected', String(style === value));
+      item.tabIndex = style === value ? 0 : -1;
       item.addEventListener('click', () => {
         setStyle(value);
-        wrap.querySelectorAll('.quiz-style-choice').forEach((node) => {
-          node.classList.toggle('is-active', node === item);
-          node.setAttribute('aria-pressed', String(node === item));
+        wrap.querySelectorAll<HTMLButtonElement>('.quiz-style-choice').forEach((node) => {
+          const on = node === item;
+          node.classList.toggle('is-active', on);
+          node.setAttribute('aria-selected', String(on));
+          node.tabIndex = on ? 0 : -1;
         });
+        item.focus({ preventScroll: true });
       });
       wrap.append(item);
     }
@@ -155,15 +162,18 @@ export function startQuiz(options: QuizOptions = {}): void {
   }
 
   function header(title: string, eyebrow = 'BLACKBOARD QUIZ'): HTMLElement {
-    const closeButton = h('button', 'quiz-close', 'Exit quiz');
+    const closeButton = h('button', 'quiz-close', '×');
     closeButton.type = 'button';
     closeButton.setAttribute('aria-label', 'Exit quiz');
+    closeButton.title = 'Exit quiz';
     closeButton.addEventListener('click', close);
 
     const top = h('div', 'quiz-topbar',
       h('div', 'quiz-brand',
         h('span', 'quiz-brand-mark', 'A'),
-        h('div', '', h('p', 'quiz-eyebrow', eyebrow), h('h1', 'quiz-page-title', title))),
+        h('div', 'quiz-brand-copy',
+          h('p', 'quiz-eyebrow', eyebrow),
+          h('h1', 'quiz-page-title', title))),
       h('div', 'quiz-top-actions',
         h('span', 'quiz-points-pill', isGuestSession() ? 'Guest' : `★ ${totalPoints || document.querySelector<HTMLElement>('[data-points]')?.textContent?.replace('Points: ', '') || '0'} pts`),
         closeButton));
@@ -172,7 +182,20 @@ export function startQuiz(options: QuizOptions = {}): void {
 
   function render(...nodes: Node[]): void {
     if (!root) return;
-    root.replaceChildren(...nodes);
+    // Bookshelf parity: fixed header + one scroll body; focus the primary control.
+    const head = nodes[0];
+    const rest = nodes.slice(1);
+    root.replaceChildren();
+    if (head) root.append(head);
+    const scroll = h('div', 'quiz-scroll');
+    scroll.append(...rest);
+    root.append(scroll);
+    window.requestAnimationFrame(() => {
+      const target = scroll.querySelector<HTMLElement>(
+        'button.quiz-primary-button:not(:disabled), button.quiz-check-button:not(:disabled), button.quiz-start-button:not(:disabled), button:not(:disabled), input:not(:disabled), textarea:not(:disabled), a[href]',
+      );
+      target?.focus({ preventScroll: true });
+    });
   }
 
   function startClock(): void {
