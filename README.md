@@ -12,6 +12,7 @@ A 2D browser learning game with a Vite + TypeScript + Tailwind CSS v4 frontend a
 - `backend/app.py` — Flask app factory and static page routes
 - `backend/routes/` — API blueprints
 - `backend/schema.sql`, `backend/db.py`, `backend/seed.py` — SQLite schema and setup
+- `backend/seeds/` — JSON seed data, including `lessons_seed.json`
 - `static/dist/` — frontend production build served by Flask
 
 ## Run the backend

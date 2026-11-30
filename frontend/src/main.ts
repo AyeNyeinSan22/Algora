@@ -7,8 +7,9 @@ const asset = (name: string): string => `${import.meta.env.BASE_URL}assets/${nam
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('App root was not found.');
 
-const state: GameState = { scene: 'home', points: 100, modalOpen: false };
+const state: GameState = { scene: 'home', points: 100, modalOpen: false, seated: false };
 bindUi(app, state);
+document.addEventListener('click', (event: MouseEvent) => { const btn=(event.target as Element).closest<HTMLButtonElement>('#fullscreen'); if(btn) void document.querySelector<HTMLElement>('#game')?.parentElement?.requestFullscreen(); });
 
 app.innerHTML = `
   <header class="flex h-20 items-center justify-between border-b border-[#dfe6ee] bg-white px-5 sm:px-8">
@@ -67,9 +68,12 @@ app.innerHTML = `
         </div>
         <p id="scene-subtitle" class="mt-2 text-lg text-[#61738b]">Pick a corner. Learn something new.</p>
         <div class="mt-6 grid gap-5 min-[1404px]:grid-cols-[minmax(0,960px)_328px] min-[1404px]:justify-center">
-          <div class="relative mx-auto w-full max-w-[960px] rounded-[22px] bg-[#172b45] p-2">
-            <canvas id="game" class="block w-full max-w-[960px] aspect-video rounded-[16px] border border-[#dfe6ee] bg-white shadow-sm" aria-label="Walkable DSA classroom"></canvas>
-            <div id="zone-badge" class="pointer-events-none absolute bottom-6 left-1/2 hidden -translate-x-1/2 items-center gap-3 rounded-xl border border-[#dfe6ee] bg-white px-4 py-3 text-sm font-semibold text-[#172b45] shadow-lg"></div>
+          <div class="fixed inset-0 z-40 flex items-center justify-center bg-[#101b2b]">
+            <canvas id="game" tabindex="0" class="block aspect-video rounded-[16px] border border-[#dfe6ee] bg-white shadow-sm" aria-label="Walkable DSA classroom"></canvas>
+            <div id="library-labels" class="pointer-events-none absolute inset-0 hidden" aria-label="Library topic progress labels"></div>
+            <p id="game-points" class="absolute left-5 top-5 rounded-full bg-[#fff7d7]/95 px-4 py-2 text-sm font-semibold text-[#826018] shadow">Points: 100</p>
+            <button id="fullscreen" class="absolute right-5 top-5 rounded-lg bg-white/90 px-3 py-2 text-sm font-semibold text-[#172b45] shadow">Fullscreen</button>
+            <div id="zone-badge" class="pointer-events-none absolute bottom-8 left-1/2 hidden max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-[#dfe6ee] bg-white px-3 py-2 text-sm font-semibold text-[#172b45] shadow-lg"></div>
           </div>
           <aside id="home-panel" class="rounded-[22px] border border-[#dfe6ee] bg-white p-5 sm:p-6">
             <h2 class="text-xl font-bold">Make your next move</h2>
@@ -117,15 +121,15 @@ enter?.addEventListener('click', () => {
 });
 
 const syncScene = (): void => {
-  const canteen = state.scene === 'canteen';
-  document.querySelector<HTMLElement>('#nav-step')!.textContent = canteen ? 'CANTEEN' : 'CLASSROOM';
+  const canteen = state.scene === 'canteen'; const library = state.scene === 'library';
+  document.querySelector<HTMLElement>('#nav-step')!.textContent = canteen ? 'CANTEEN' : library ? 'LIBRARY' : 'CLASSROOM';
   document.querySelector<HTMLElement>('#nav-step')!.classList.toggle('bg-[#fff7d7]', canteen);
   document.querySelector<HTMLElement>('#nav-step')!.classList.toggle('text-[#826018]', canteen);
   document.querySelector<HTMLElement>('#nav-step')!.classList.toggle('bg-[#eaf2ff]', !canteen);
   document.querySelector<HTMLElement>('#nav-step')!.classList.toggle('text-[#3375cb]', !canteen);
   document.querySelector<HTMLElement>('#section-eyebrow')!.textContent = canteen ? 'THE CAMPUS CANTEEN' : 'YOUR LEARNING SPACE';
-  document.querySelector<HTMLElement>('#scene-title')!.textContent = canteen ? 'A little market. A well-earned break.' : 'Welcome back, alex.';
-  document.querySelector<HTMLElement>('#scene-subtitle')!.textContent = canteen ? 'Walk to a shop, press E and exchange your quiz points for a treat.' : 'Pick a corner. Learn something new.';
+  document.querySelector<HTMLElement>('#scene-title')!.textContent = canteen ? 'A little market. A well-earned break.' : library ? 'Find a topic and take a seat.' : 'Welcome back, alex.';
+  document.querySelector<HTMLElement>('#scene-subtitle')!.textContent = canteen ? 'Walk to a shop, press E and exchange your quiz points for a treat.' : library ? 'Explore the shelves and study at a table.' : 'Pick a corner. Learn something new.';
   document.querySelector<HTMLElement>('#home-panel')!.classList.toggle('hidden', canteen);
   document.querySelector<HTMLElement>('#canteen-panel')!.classList.toggle('hidden', !canteen);
   document.querySelector<HTMLElement>('#back-to-classroom')!.classList.toggle('hidden', !canteen);

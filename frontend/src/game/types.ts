@@ -16,10 +16,12 @@ export type CanteenShop = Rect & {
   interaction: Rect;
 };
 
+export type SceneName = 'home' | 'canteen' | 'library';
 export type GameState = {
-  scene: 'home' | 'canteen';
+  scene: SceneName;
   points: number;
   modalOpen: boolean;
+  seated: boolean;
 };
 
 export type Role = 'student' | 'admin';

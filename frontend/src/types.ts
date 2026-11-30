@@ -9,3 +9,11 @@ export type SubmitRequest = { topicId: number; answers: number[] };
 export type SubmitResponse = { pointsEarned: number; totalPoints: number; results: Array<{ correct: boolean; explanation: string }> };
 export type BuyResponse = { success: boolean; message: string; totalPoints: number };
 export type ApiEnvelope<T> = { success: boolean; data?: T; message?: string };
+
+export interface Rect { x: number; y: number; w: number; h: number }
+export interface InteractZone extends Rect { id: string; label: string; debugLabel?: string; onInteract: () => void }
+export interface SeatZone extends Rect { id: string; seatX: number; seatY: number; facing: 'up' | 'down' | 'left' | 'right' }
+export interface RoomConfig { background: string; spawn: { x: number; y: number }; obstacles: Rect[]; zones: InteractZone[]; seats?: SeatZone[]; bounds?: Rect; art?: Array<{ file: string; rect: Rect; pixelArt?: boolean }> }
+export interface Scene { update(dt: number): void; draw(ctx: CanvasRenderingContext2D): void }
+export type OnSit = (seatId: string) => void;
+export type OnStand = (seatId: string) => void;

@@ -1,7 +1,11 @@
 import { CANVAS_HEIGHT, CANVAS_WIDTH, canteenArt, canteenBounds, canteenExit, canteenObstacles, canteenPlayerSize, canteenPlayerStart, canteenShops, canteenTables, deskAssets, interactionDistance, obstacles, playerSize, playerSpeed, playerStart, roomBounds, sceneArt, zoneLabels, zones } from './config';
 import { getMovement, startInput } from './input';
 import type { CanteenShop, GameState, Rect, Zone } from './types';
-import { closeModal, goToCanteen, openLessons, startQuiz } from './ui';
+import { closeModal, goToCanteen } from './ui';
+import { LibraryScene } from './library';
+import { bindGame, goTo } from './game';
+import { HomeScene } from './homeWalkable';
+import { handleLibraryEscape } from '../ui/bookshelf';
 
 const assetFiles = [
   'classroom.svg', 'bookshelf.svg', 'blackboard.svg', 'canteen.svg', 'desk-upper-left.svg',
@@ -23,8 +27,17 @@ let debugEnabled = false;
 export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTMLElement): void {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas 2D context is unavailable.');
-  canvas.width = CANVAS_WIDTH;
-  canvas.height = CANVAS_HEIGHT;
+  let scale = 1;
+  const resize = (): void => { scale = Math.min(window.innerWidth / CANVAS_WIDTH, window.innerHeight / CANVAS_HEIGHT); const dpr = window.devicePixelRatio || 1; canvas.style.width = `${CANVAS_WIDTH * scale}px`; canvas.style.height = `${CANVAS_HEIGHT * scale}px`; canvas.width = Math.round(CANVAS_WIDTH * scale * dpr); canvas.height = Math.round(CANVAS_HEIGHT * scale * dpr); context.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0); context.imageSmoothingEnabled = true; };
+  resize(); window.addEventListener('resize', resize); let dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`); const watchDpr = (): void => { dprQuery.removeEventListener('change', watchDpr); resize(); dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`); dprQuery.addEventListener('change', watchDpr); }; dprQuery.addEventListener('change', watchDpr);
+  bindGame(state);
+  let library: LibraryScene | null = null;
+  const libraryLabels = document.querySelector<HTMLElement>('#library-labels');
+  if (!libraryLabels) throw new Error('Library label layer was not found.');
+  let homeScene = new HomeScene(state, badge);
+  window.addEventListener('go-library', () => { goTo('library'); library?.dispose(); library = new LibraryScene(state, badge, canvas, libraryLabels); library.debug = debugEnabled; });
+  window.addEventListener('go-home', () => { library?.setVisible(false); goTo('home'); });
+  window.addEventListener('go-canteen', () => { library?.setVisible(false); goToCanteen(); });
   for (const file of assetFiles) {
     const image = new Image();
     image.src = `${import.meta.env.BASE_URL}assets/${file}`;
@@ -49,6 +62,7 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
       selectedShop = null;
       window.dispatchEvent(new CustomEvent('shop-selected', { detail: null }));
     }
+    if ((state.scene === 'library' && library) || state.scene === 'home') { const scene = state.scene === 'library' ? library : homeScene; if(scene){context.clearRect(0,0,CANVAS_WIDTH,CANVAS_HEIGHT);scene.update(delta);scene.draw(context);} requestAnimationFrame(draw); return; }
     if (!state.modalOpen) {
       const direction = getMovement();
       const length = Math.hypot(direction.x, direction.y) || 1;
@@ -81,13 +95,11 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
   };
   startInput(
     () => {
+      if (state.scene === 'library' && library?.seated) { closeModal(); library.interact(); return; }
       if (state.modalOpen) return;
       if (state.scene === 'home') {
-        if (!activeZone) return;
-        if (activeZone.id === 'bookshelf') openLessons();
-        if (activeZone.id === 'blackboard') startQuiz();
-        if (activeZone.id === 'door') goToCanteen();
-      } else if (activeExit) {
+        homeScene.interact();
+      } else if (state.scene === 'library') { library?.interact(); } else if (activeExit) {
         state.scene = 'home';
         window.dispatchEvent(new Event('game-scene-change'));
       } else if (activeShop) {
@@ -96,13 +108,16 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
       }
     },
     () => {
-      if (state.modalOpen) closeModal();
+      if (state.scene === 'library') {
+        if (library?.seated) { if (state.modalOpen) closeModal(); library.escape(); }
+        else if (!handleLibraryEscape() && state.modalOpen) closeModal();
+      } else if (state.modalOpen) closeModal();
       else if (selectedShop) {
         selectedShop = null;
         window.dispatchEvent(new CustomEvent('shop-selected', { detail: null }));
       }
     },
-    () => { debugEnabled = !debugEnabled; },
+    () => { debugEnabled = !debugEnabled; if (state.scene === 'library' && library) library.debug = debugEnabled; },
   );
   requestAnimationFrame(draw);
 }
