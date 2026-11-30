@@ -1,4 +1,5 @@
 import { startQuiz as openQuiz } from '../ui/quiz';
+import { playDoor, playUiClick } from './sound';
 import type { GameState } from './types';
 
 let modalRoot: HTMLElement | null = null;
@@ -15,7 +16,9 @@ export function bindUi(root: HTMLElement, gameState: GameState): void {
 
 export function showModal(title: string, content: HTMLElement, options: ModalOptions = {}): void {
   if (!appRoot || !state) return;
+  const wasOpen = Boolean(modalRoot);
   closeModal(false);
+  if (!wasOpen) playUiClick();
   state.modalOpen = true;
   modalRoot = document.createElement('div');
   modalRoot.className = 'fixed inset-0 z-50 flex items-center justify-center bg-[#172b45]/45 p-4 opacity-0 transition-opacity duration-200 motion-reduce:transition-none';
@@ -67,6 +70,7 @@ export function closeModal(notify = true): void {
     if (notify) callback?.();
     return;
   }
+  if (notify) playUiClick();
   if (!notify || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     target.remove();
     if (notify) callback?.();
@@ -98,6 +102,7 @@ export function startQuiz(): void {
 
 export function goToCanteen(): void {
   if (!state) return;
+  playDoor();
   state.scene = 'canteen';
   window.dispatchEvent(new Event('game-scene-change'));
 }

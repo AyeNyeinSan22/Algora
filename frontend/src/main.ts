@@ -4,6 +4,7 @@ import { clearAllPlaygroundDrafts } from './data/playgroundStore';
 import { initHome } from './game/home';
 import type { CanteenShop, GameState } from './game/types';
 import { bindUi, updateHud } from './game/ui';
+import { getVolume, isMuted, playError, playSuccess, playUiClick, setVolume, toggleMuted } from './game/sound';
 import type { Item } from './types';
 
 const asset = (name: string): string => `${import.meta.env.BASE_URL}assets/${name}`;
@@ -13,6 +14,18 @@ if (!app) throw new Error('App root was not found.');
 const state: GameState = { scene: 'home', points: 100, modalOpen: false, seated: false };
 bindUi(app, state);
 document.addEventListener('click', (event: MouseEvent) => { const btn=(event.target as Element).closest<HTMLButtonElement>('#fullscreen'); if(btn) void document.querySelector<HTMLElement>('#game')?.parentElement?.requestFullscreen(); });
+
+const syncSoundUi = (): void => {
+  const toggle = document.querySelector<HTMLButtonElement>('#sound-toggle');
+  const slider = document.querySelector<HTMLInputElement>('#sound-volume');
+  const muted = isMuted();
+  if (toggle) {
+    toggle.textContent = muted ? 'Muted' : 'Sound On';
+    toggle.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
+    toggle.setAttribute('aria-pressed', String(muted));
+  }
+  if (slider) slider.value = String(muted ? 0 : getVolume());
+};
 
 app.innerHTML = `
   <header class="flex h-20 items-center justify-between border-b border-[#dfe6ee] bg-white px-5 sm:px-8">
@@ -80,7 +93,13 @@ app.innerHTML = `
             <canvas id="game" tabindex="0" class="block aspect-video rounded-[16px] border border-[#dfe6ee] bg-white shadow-sm" aria-label="Walkable Algora classroom"></canvas>
             <div id="library-labels" class="pointer-events-none absolute inset-0 hidden" aria-label="Library topic progress labels"></div>
             <p id="game-points" class="absolute left-5 top-5 rounded-full bg-[#fff7d7]/95 px-4 py-2 text-sm font-semibold text-[#826018] shadow">Points: 100</p>
-            <button id="fullscreen" class="absolute right-5 top-5 rounded-lg bg-white/90 px-3 py-2 text-sm font-semibold text-[#172b45] shadow">Fullscreen</button>
+            <div class="absolute right-5 top-5 flex items-center gap-2">
+              <div class="flex items-center gap-2 rounded-lg bg-white/90 px-2.5 py-1.5 text-sm font-semibold text-[#172b45] shadow">
+                <button id="sound-toggle" type="button" class="rounded px-1.5 py-0.5 hover:bg-[#eaf2ff] focus:outline-none focus:ring-2 focus:ring-[#3375cb]" aria-label="Mute sound" aria-pressed="false">Sound On</button>
+                <input id="sound-volume" type="range" min="0" max="100" value="50" class="w-16 cursor-pointer accent-[#3375cb]" aria-label="Sound volume" />
+              </div>
+              <button id="fullscreen" class="rounded-lg bg-white/90 px-3 py-2 text-sm font-semibold text-[#172b45] shadow">Fullscreen</button>
+            </div>
             <div id="zone-badge" class="pointer-events-none absolute bottom-8 left-1/2 hidden max-w-[calc(100vw-2rem)] -translate-x-1/2 flex items-center gap-2 whitespace-nowrap rounded-xl border border-[#dfe6ee] bg-white px-3 py-2 text-sm font-semibold text-[#172b45] shadow-lg"></div>
           </div>
           <aside id="home-panel" class="rounded-[22px] border border-[#dfe6ee] bg-white p-5 sm:p-6">
@@ -120,6 +139,18 @@ const loginError = document.querySelector<HTMLElement>('#login-error');
 const enter = document.querySelector<HTMLButtonElement>('#enter');
 const logoutButton = document.querySelector<HTMLButtonElement>('#logout');
 let gameStarted = false;
+
+syncSoundUi();
+document.querySelector<HTMLButtonElement>('#sound-toggle')?.addEventListener('click', () => {
+  const nowMuted = toggleMuted();
+  syncSoundUi();
+  if (!nowMuted) playUiClick();
+});
+document.querySelector<HTMLInputElement>('#sound-volume')?.addEventListener('input', (event: Event) => {
+  const value = Number((event.target as HTMLInputElement).value);
+  setVolume(value);
+  syncSoundUi();
+});
 
 function showLoginError(message: string): void {
   if (!loginError) return;
@@ -342,8 +373,10 @@ async function buyItemById(item: Item): Promise<void> {
     const result = await buyItem(item.id);
     state.points = result.totalPoints; // the server's new balance is the only source of truth
     updateHud(state.points);
+    playSuccess();
     shopMessage(result.message);
   } catch (err) {
+    playError();
     shopMessage(err instanceof ApiError ? err.message : 'Purchase failed. Try again.', true);
     await refreshPoints();
   } finally {

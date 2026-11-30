@@ -1,18 +1,19 @@
 import type { GameState } from './types';
 import type { Rect, RoomConfig, Scene, OnSit, OnStand, InteractZone, SeatZone } from '../types';
 import { getMovement } from './input';
-const W=960,H=540,SIZE={w:60,h:95};
+import { playFootstep, playSit, playStand } from './sound';
+const W = 960, H = 540, SIZE = { w: 60, h: 95 };
 const assetCache = new Map<string, HTMLImageElement>();
-const imageFor = (file:string):HTMLImageElement => { let image=assetCache.get(file); if(!image){image=new Image();image.src=`${import.meta.env.BASE_URL}assets/${file}`;assetCache.set(file,image);} return image; };
-const PLAYER_SPRITES:Record<Facing,string> = {
- down: 'player/player_front.png',
- up: 'player/player_back.png',
- right: 'player/player_side.png',
- left: 'player/player_side.png',
+const imageFor = (file: string): HTMLImageElement => { let image = assetCache.get(file); if (!image) { image = new Image(); image.src = `${import.meta.env.BASE_URL}assets/${file}`; assetCache.set(file, image); } return image; };
+const PLAYER_SPRITES: Record<Facing, string> = {
+    down: 'player/player_front.png',
+    up: 'player/player_back.png',
+    right: 'player/player_side.png',
+    left: 'player/player_side.png',
 };
-const readyImage = (file:string):HTMLImageElement|null => { const im=imageFor(file); return im.complete&&im.naturalWidth>0?im:null; };
-export function toWorld(clientX:number,clientY:number,canvas:HTMLCanvasElement):{x:number;y:number} { const rect=canvas.getBoundingClientRect(); const scale=Math.min(rect.width/W,rect.height/H); return {x:(clientX-rect.left)/scale,y:(clientY-rect.top)/scale}; }
-const hit=(a:Rect,b:Rect):boolean=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+const readyImage = (file: string): HTMLImageElement | null => { const im = imageFor(file); return im.complete && im.naturalWidth > 0 ? im : null; };
+export function toWorld(clientX: number, clientY: number, canvas: HTMLCanvasElement): { x: number; y: number } { const rect = canvas.getBoundingClientRect(); const scale = Math.min(rect.width / W, rect.height / H); return { x: (clientX - rect.left) / scale, y: (clientY - rect.top) / scale }; }
+const hit = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 export type Facing = 'left' | 'right' | 'up' | 'down';
 export class WalkableScene implements Scene {
  player:{x:number;y:number}; active:InteractZone|null=null; seated:string|null=null; debug=false;
@@ -29,14 +30,15 @@ export class WalkableScene implements Scene {
   if(this.moving){
    this.walkTime+=dt;
    this.facing=Math.abs(m.x)>=Math.abs(m.y)?(m.x<0?'left':'right'):(m.y<0?'up':'down');
+   playFootstep();
   }else{this.walkTime=0;}
   const len=Math.hypot(m.x,m.y)||1, dx=m.x/len*180*dt,dy=m.y/len*180*dt;
   this.axis(dx,0);this.axis(0,dy);this.active=this.nearest();
  }
  private axis(dx:number,dy:number):void { const b={x:this.player.x+dx,y:this.player.y+dy,...SIZE}; const bounds=this.config.bounds??{x:0,y:0,w:W,h:H};if(b.x<bounds.x||b.y<bounds.y||b.x+b.w>bounds.x+(this.config.bounds?.w??W)||b.y+b.h>bounds.y+(this.config.bounds?.h??H)||this.config.obstacles.some(o=>hit(b,o)))return;this.player.x+=dx;this.player.y+=dy; }
- interact():void { if(this.state.modalOpen)return; if(this.seated){this.stand();return;} if(this.active?.debugLabel){this.active.onInteract();return;} const seat=this.nearestSeat();if(seat){this.standingPosition={...this.player};this.player={x:seat.seatX,y:seat.seatY};this.facing=seat.facing;this.moving=false;this.walkTime=0;this.seated=seat.id;this.state.seated=true;this.onSit(seat.id);return;}this.active?.onInteract(); }
+ interact():void { if(this.state.modalOpen)return; if(this.seated){this.stand();return;} if(this.active?.debugLabel){this.active.onInteract();return;} const seat=this.nearestSeat();if(seat){this.standingPosition={...this.player};this.player={x:seat.seatX,y:seat.seatY};this.facing=seat.facing;this.moving=false;this.walkTime=0;this.seated=seat.id;this.state.seated=true;playSit();this.onSit(seat.id);return;}this.active?.onInteract(); }
  escape():void { if(this.seated)this.stand(); }
- private stand():void { const id=this.seated;if(!id)return;if(this.standingPosition)this.player=this.standingPosition;this.standingPosition=null;this.seated=null;this.state.seated=false;this.onStand(id); }
+ private stand():void { const id=this.seated;if(!id)return;if(this.standingPosition)this.player=this.standingPosition;this.standingPosition=null;this.seated=null;this.state.seated=false;playStand();this.onStand(id); }
  draw(ctx:CanvasRenderingContext2D):void {
   const bg=imageFor(this.config.background);
   ctx.imageSmoothingEnabled=true;

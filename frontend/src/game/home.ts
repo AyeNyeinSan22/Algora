@@ -2,6 +2,7 @@ import { CANVAS_HEIGHT, CANVAS_WIDTH, canteenArt, canteenBounds, canteenExit, ca
 import { getMovement, startInput } from './input';
 import type { CanteenShop, GameState, Rect, Zone } from './types';
 import { closeModal, goToCanteen } from './ui';
+import { playDoor, playFootstep } from './sound';
 import { LibraryScene } from './library';
 import { bindGame, goTo } from './game';
 import { HomeScene } from './homeWalkable';
@@ -41,8 +42,8 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
   const libraryLabels = document.querySelector<HTMLElement>('#library-labels');
   if (!libraryLabels) throw new Error('Library label layer was not found.');
   let homeScene = new HomeScene(state, badge);
-  window.addEventListener('go-library', () => { goTo('library'); library?.dispose(); library = new LibraryScene(state, badge, canvas, libraryLabels); library.debug = debugEnabled; });
-  window.addEventListener('go-home', () => { library?.setVisible(false); goTo('home'); });
+  window.addEventListener('go-library', () => { playDoor(); goTo('library'); library?.dispose(); library = new LibraryScene(state, badge, canvas, libraryLabels); library.debug = debugEnabled; });
+  window.addEventListener('go-home', () => { playDoor(); library?.setVisible(false); goTo('home'); });
   window.addEventListener('go-canteen', () => { library?.setVisible(false); goToCanteen(); });
   for (const file of assetFiles) {
     const image = new Image();
@@ -78,6 +79,7 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
         canteenFacing = Math.abs(direction.x) >= Math.abs(direction.y)
           ? (direction.x < 0 ? 'left' : 'right')
           : (direction.y < 0 ? 'up' : 'down');
+        playFootstep();
       } else {
         canteenWalkTime = 0;
       }
