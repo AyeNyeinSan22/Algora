@@ -26,6 +26,9 @@ let selectedShop: CanteenShop | null = null;
 let activeExit = false;
 let selectedAvatar: 'boy' | 'girl' = 'girl';
 let debugEnabled = false;
+let canteenFacing: 'left' | 'right' | 'up' | 'down' = 'down';
+let canteenMoving = false;
+let canteenWalkTime = 0;
 
 export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTMLElement): void {
   const context = canvas.getContext('2d');
@@ -69,6 +72,15 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
     if ((state.scene === 'library' && library) || state.scene === 'home') { const scene = state.scene === 'library' ? library : homeScene; if(scene){context.clearRect(0,0,CANVAS_WIDTH,CANVAS_HEIGHT);scene.update(delta);scene.draw(context);} requestAnimationFrame(draw); return; }
     if (!state.modalOpen) {
       const direction = getMovement();
+      canteenMoving = direction.x !== 0 || direction.y !== 0;
+      if (canteenMoving) {
+        canteenWalkTime += delta;
+        canteenFacing = Math.abs(direction.x) >= Math.abs(direction.y)
+          ? (direction.x < 0 ? 'left' : 'right')
+          : (direction.y < 0 ? 'up' : 'down');
+      } else {
+        canteenWalkTime = 0;
+      }
       const length = Math.hypot(direction.x, direction.y) || 1;
       const dx = direction.x / length * playerSpeed * delta;
       const dy = direction.y / length * playerSpeed * delta;
@@ -77,6 +89,9 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
       const blockers = state.scene === 'canteen' ? canteenObstacles : obstacles;
       moveAxis(player, dx, 0, bounds, blockers, size);
       moveAxis(player, 0, dy, bounds, blockers, size);
+    } else {
+      canteenMoving = false;
+      canteenWalkTime = 0;
     }
     context.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     if (state.scene === 'canteen') {
@@ -219,9 +234,18 @@ function drawCanteenLabel(context: CanvasRenderingContext2D, title: string, pric
 
 function drawCanteenPlayer(context: CanvasRenderingContext2D, player: { x: number; y: number }): void {
   const prefix = selectedAvatar === 'boy' ? 'boy' : 'canteen-player';
-  drawImage(context, `${prefix}-head.svg`, { x: player.x + 5, y: player.y, w: 42, h: 34 });
-  drawImage(context, `${prefix}-sweater.svg`, { x: player.x + 7, y: player.y + 29, w: 36, h: 23 });
-  drawImage(context, `${prefix}-legs.svg`, { x: player.x + 13, y: player.y + 48, w: 26, h: 20 });
+  const bob = canteenMoving ? Math.sin(canteenWalkTime * Math.PI * 18) * 2.5 : 0;
+  const tilt = canteenMoving ? Math.sin(canteenWalkTime * Math.PI * 18) * 0.04 : 0;
+  const cx = player.x + canteenPlayerSize.w / 2;
+  const cy = player.y + canteenPlayerSize.h / 2 + bob;
+  context.save();
+  context.translate(cx, cy);
+  context.rotate(tilt);
+  if (canteenFacing === 'left') context.scale(-1, 1);
+  drawImage(context, `${prefix}-head.svg`, { x: 5 - canteenPlayerSize.w / 2, y: -canteenPlayerSize.h / 2, w: 42, h: 34 });
+  drawImage(context, `${prefix}-sweater.svg`, { x: 7 - canteenPlayerSize.w / 2, y: 29 - canteenPlayerSize.h / 2, w: 36, h: 23 });
+  drawImage(context, `${prefix}-legs.svg`, { x: 13 - canteenPlayerSize.w / 2, y: 48 - canteenPlayerSize.h / 2, w: 26, h: 20 });
+  context.restore();
   context.save();
   context.fillStyle = '#172b45';
   context.font = '600 12px Inter, ui-sans-serif, system-ui, sans-serif';
