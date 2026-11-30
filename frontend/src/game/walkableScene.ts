@@ -22,6 +22,7 @@ export class WalkableScene implements Scene {
  private moving=false;
  private badgeLabel='';
  private standingPosition:{x:number;y:number}|null=null;
+ private sitTimer:number|null=null;
  constructor(readonly config:RoomConfig, readonly state:GameState, readonly badge:HTMLElement, readonly onSit:OnSit=()=>{}, readonly onStand:OnStand=()=>{}) { this.player={...config.spawn}; }
  update(dt:number):void {
   if(this.state.modalOpen||this.seated){this.moving=false;this.walkTime=0;return;}
@@ -36,9 +37,9 @@ export class WalkableScene implements Scene {
   this.axis(dx,0);this.axis(0,dy);this.active=this.nearest();
  }
  private axis(dx:number,dy:number):void { const b={x:this.player.x+dx,y:this.player.y+dy,...SIZE}; const bounds=this.config.bounds??{x:0,y:0,w:W,h:H};if(b.x<bounds.x||b.y<bounds.y||b.x+b.w>bounds.x+(this.config.bounds?.w??W)||b.y+b.h>bounds.y+(this.config.bounds?.h??H)||this.config.obstacles.some(o=>hit(b,o)))return;this.player.x+=dx;this.player.y+=dy; }
- interact():void { if(this.state.modalOpen)return; if(this.seated){this.stand();return;} if(this.active?.debugLabel){this.active.onInteract();return;} const seat=this.nearestSeat();if(seat){this.standingPosition={...this.player};this.player={x:seat.seatX,y:seat.seatY};this.facing=seat.facing;this.moving=false;this.walkTime=0;this.seated=seat.id;this.state.seated=true;playSit();this.onSit(seat.id);return;}this.active?.onInteract(); }
+ interact():void { if(this.state.modalOpen)return; if(this.seated){this.stand();return;} if(this.active?.debugLabel){this.active.onInteract();return;} const seat=this.nearestSeat();if(seat){this.standingPosition={...this.player};this.player={x:seat.seatX,y:seat.seatY};this.facing=seat.facing;this.moving=false;this.walkTime=0;this.seated=seat.id;this.state.seated=true;playSit();const delay=window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:350;this.sitTimer=window.setTimeout(()=>{this.sitTimer=null;if(this.seated===seat.id&&!this.state.modalOpen)this.onSit(seat.id);},delay);return;}this.active?.onInteract(); }
  escape():void { if(this.seated)this.stand(); }
- private stand():void { const id=this.seated;if(!id)return;if(this.standingPosition)this.player=this.standingPosition;this.standingPosition=null;this.seated=null;this.state.seated=false;playStand();this.onStand(id); }
+ private stand():void { const id=this.seated;if(!id)return;if(this.sitTimer!==null){window.clearTimeout(this.sitTimer);this.sitTimer=null;}if(this.standingPosition)this.player=this.standingPosition;this.standingPosition=null;this.seated=null;this.state.seated=false;playStand();this.onStand(id); }
  draw(ctx:CanvasRenderingContext2D):void {
   const bg=imageFor(this.config.background);
   ctx.imageSmoothingEnabled=true;
