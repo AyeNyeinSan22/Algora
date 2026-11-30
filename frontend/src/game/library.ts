@@ -10,10 +10,10 @@ import { preloadPython } from '../runner/pyRunner';
 type ShelfLabel = { zone: InteractZone; element: HTMLDivElement; progress: HTMLSpanElement };
 type LaptopHotspot = { x: number; y: number; w: number; h: number; button: HTMLButtonElement };
 
-const DESK_LAPTOPS: ReadonlyArray<{ x: number; y: number; w: number; h: number }> = [
-  { x: 225, y: 266, w: 38, h: 26 },
-  { x: 461, y: 266, w: 38, h: 26 },
-  { x: 697, y: 266, w: 38, h: 26 },
+const DESK_LAPTOPS: ReadonlyArray<{ seatId: string; x: number; y: number; w: number; h: number }> = [
+  { seatId: 'seat-1', x: 218, y: 234, w: 52, h: 42 },
+  { seatId: 'seat-3', x: 454, y: 234, w: 52, h: 42 },
+  { seatId: 'seat-5', x: 690, y: 234, w: 52, h: 42 },
 ];
 
 export class LibraryScene extends WalkableScene {
@@ -113,35 +113,35 @@ export class LibraryScene extends WalkableScene {
     for (const spot of DESK_LAPTOPS) {
       const { x, y, w, h } = spot;
       ctx.save();
-      // Laptop screen lid
+      // Large desktop monitor bezel
       ctx.fillStyle = '#172b45';
       ctx.beginPath();
-      ctx.roundRect(x + 2, y, w - 4, h - 6, 3);
+      ctx.roundRect(x, y, w, h - 10, 5);
       ctx.fill();
-      // Glowing screen
+      // Bright screen
       ctx.fillStyle = '#eaf2ff';
       ctx.beginPath();
-      ctx.roundRect(x + 4.5, y + 2.5, w - 9, h - 11, 2);
+      ctx.roundRect(x + 3.5, y + 3.5, w - 7, h - 17, 3);
       ctx.fill();
-      // Search icon (magnifying glass) on screen
-      const cx = x + w / 2 - 1;
-      const cy = y + (h - 6) / 2 - 0.5;
+      // Search icon (magnifying glass) centered on screen
+      const cx = x + w / 2 - 2;
+      const cy = y + (h - 10) / 2 - 1;
       ctx.strokeStyle = '#3375cb';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(cx, cy, 3.6, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(cx + 2.5, cy + 2.5);
-      ctx.lineTo(cx + 5.5, cy + 5.5);
+      ctx.moveTo(cx + 4, cy + 4);
+      ctx.lineTo(cx + 8.5, cy + 8.5);
       ctx.stroke();
-      // Laptop base / keyboard deck
+      // Monitor stand & keyboard
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(x + w / 2 - 4, y + h - 10, 8, 5);
       ctx.fillStyle = '#64748b';
       ctx.beginPath();
-      ctx.roundRect(x, y + h - 6, w, 6, 2);
+      ctx.roundRect(x + 8, y + h - 5, w - 16, 4, 2);
       ctx.fill();
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(x + 5, y + h - 4.5, w - 10, 2.5);
       ctx.restore();
     }
     for (const zone of libraryRoom.zones) {
