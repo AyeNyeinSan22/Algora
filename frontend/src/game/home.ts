@@ -8,7 +8,7 @@ import { bindGame, goTo } from './game';
 import { HomeScene } from './homeWalkable';
 import { canteenRoom } from './rooms/canteenRoom';
 import { handleLibraryEscape } from '../ui/bookshelf';
-import type { InteractZone } from '../types';
+import type { InteractZone, Item as ShopMenuItem } from '../types';
 import { drawAvatar } from './avatar';
 import { RingQueue } from '../ds/RingQueue';
 import type { AvatarId } from './avatar';
@@ -77,6 +77,11 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
   let serviceTimer = 0;
   let arrivalTimer = 0;
   let queueShop = canteenShops.find((shop) => shop.id === 'sandwich') ?? canteenShops[0];
+  let menuItems: ShopMenuItem[] = [];
+  window.addEventListener('canteen-menu-updated', (event: Event) => {
+    const menu = (event as CustomEvent<ShopMenuItem[]>).detail;
+    menuItems = Array.isArray(menu) ? menu : [];
+  });
   const makeBot = (): CanteenCustomer => {
     const botAvatars = avatarIds.filter((id) => id !== state.avatarId);
     return { id: ++customerId, kind: 'bot', avatarId: botAvatars[Math.floor(Math.random() * botAvatars.length)], line: botLines[Math.floor(Math.random() * botLines.length)], speechTimer: 2 + Math.random() * 4 };
@@ -162,7 +167,7 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
     context.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     if (state.scene === 'canteen') {
       updateCanteenQueue(delta, player);
-      drawCanteen(context, player, state, queueLine, departingBots, playerAtCounter, seatedAt, heldSnack, queueShop);
+      drawCanteen(context, player, state, queueLine, departingBots, playerAtCounter, seatedAt, heldSnack, queueShop, menuItems, time);
       activeZone = null;
       activeCanteenZone = playerQueued || playerAtCounter ? null : findZone(player, canteenRoom.zones, canteenPlayerSize);
       const zoneId = activeCanteenZone?.id;
@@ -353,9 +358,10 @@ function drawScene(context: CanvasRenderingContext2D, player: { x: number; y: nu
   drawZoneLabels(context);
 }
 
-function drawCanteen(context: CanvasRenderingContext2D, player: { x: number; y: number }, state: GameState, line: CanteenCustomer[], departing: DepartingBot[], playerAtCounter: boolean, seatedAt: CanteenSeat | null, heldSnack: string, queueShop: CanteenShop): void {
+function drawCanteen(context: CanvasRenderingContext2D, player: { x: number; y: number }, state: GameState, line: CanteenCustomer[], departing: DepartingBot[], playerAtCounter: boolean, seatedAt: CanteenSeat | null, heldSnack: string, queueShop: CanteenShop, menuItems: ShopMenuItem[], animationTime: number): void {
   drawImage(context, 'canteen-room.svg', canteenArt.room);
   canteenShops.forEach((shop) => drawImage(context, `${shop.id === 'juice' ? 'juice' : shop.id === 'sandwich' ? 'sandwich' : 'cookie'}-shop.svg`, shop));
+  canteenShops.forEach((shop) => drawCounterActivity(context, shop, animationTime));
   drawImage(context, 'canteen-plant-left.svg', canteenArt.plantLeft);
   drawImage(context, 'canteen-plant-right.svg', canteenArt.plantRight);
   drawImage(context, 'canteen-table-left.svg', canteenTables[0]);
@@ -380,8 +386,18 @@ function drawCanteen(context: CanvasRenderingContext2D, player: { x: number; y: 
   });
   drawCanteenPlayer(context, player, state, Boolean(seatedAt), heldSnack);
   for (const shop of canteenShops) {
-    drawCanteenLabel(context, shop.name, 'Open menu', shop.x + shop.w / 2);
+    drawCanteenLabel(context, shop.name, serverPriceLabel(shop, menuItems), shop.x + shop.w / 2);
   }
+}
+
+function serverPriceLabel(shop: CanteenShop, items: ShopMenuItem[]): string {
+  const patterns: Record<CanteenShop['id'], RegExp> = {
+    juice: /juice|drink/i,
+    sandwich: /sandwich|lunch/i,
+    cookies: /cookie|snack|cake/i,
+  };
+  const item = items.filter((candidate) => patterns[shop.id].test(candidate.name)).sort((a, b) => a.cost - b.cost)[0];
+  return item ? `${item.cost} points` : items.length ? `From ${Math.min(...items.map((candidate) => candidate.cost))} points` : 'Sign in for prices';
 }
 
 function drawCanteenLabel(context: CanvasRenderingContext2D, title: string, price: string, centerX: number): void {
@@ -399,7 +415,62 @@ function drawCanteenLabel(context: CanvasRenderingContext2D, title: string, pric
     context.restore();
   };
   pill(centerX - 90, 104, 180, title, '#172b45', '600 15px Inter, ui-sans-serif, system-ui, sans-serif');
-  pill(centerX - 65, 217, 130, price, '#826018', '700 16px Inter, ui-sans-serif, system-ui, sans-serif');
+  pill(centerX - 82, 217, 164, price, '#826018', '700 14px Inter, ui-sans-serif, system-ui, sans-serif');
+}
+
+function drawCounterActivity(context: CanvasRenderingContext2D, shop: CanteenShop, time: number): void {
+  const phase = reduceMotion ? 0 : Math.sin(time / 185);
+  const center = shop.x + shop.w / 2;
+  const counterY = shop.y + 139;
+  context.save();
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  context.strokeStyle = '#40586b';
+  context.lineWidth = 3;
+  if (shop.id === 'juice') {
+    // A glass and straw sit in front of the vendor while they stir the juice.
+    const cupX = center + 37;
+    const cupY = counterY - 5;
+    context.fillStyle = '#fff8e8';
+    context.beginPath(); context.roundRect(cupX - 8, cupY - 15, 16, 19, 3); context.fill(); context.stroke();
+    context.fillStyle = '#f4a948';
+    context.fillRect(cupX - 6, cupY - 7, 12, 9);
+    context.strokeStyle = '#e08437'; context.lineWidth = 2;
+    context.beginPath(); context.moveTo(cupX + 2, cupY - 11); context.lineTo(cupX + 6, cupY - 23); context.stroke();
+    const handX = center + 3 + phase * 7;
+    context.strokeStyle = '#a9cdb9'; context.lineWidth = 6;
+    context.beginPath(); context.moveTo(center - 24, counterY - 5); context.lineTo(handX, counterY - 12 - Math.abs(phase) * 4); context.stroke();
+    context.fillStyle = '#f3c5a4'; context.beginPath(); context.arc(handX, counterY - 12 - Math.abs(phase) * 4, 5, 0, Math.PI * 2); context.fill();
+    context.strokeStyle = '#40586b'; context.lineWidth = 1.5;
+    context.beginPath(); context.moveTo(handX, counterY - 12); context.lineTo(cupX, cupY - 16); context.stroke();
+  } else if (shop.id === 'sandwich') {
+    // The vendor chops a sandwich on the board with a rhythmic knife stroke.
+    const boardY = counterY - 6;
+    context.fillStyle = '#c3d9cc';
+    context.beginPath(); context.roundRect(center - 33, boardY - 5, 66, 11, 4); context.fill(); context.stroke();
+    context.fillStyle = '#e7bc7d';
+    context.beginPath(); context.moveTo(center - 22, boardY - 7); context.lineTo(center, boardY - 21); context.lineTo(center + 22, boardY - 7); context.closePath(); context.fill(); context.stroke();
+    const bladeY = boardY - 18 + (phase > 0 ? phase * 5 : 0);
+    context.strokeStyle = '#a9cdb9'; context.lineWidth = 6;
+    context.beginPath(); context.moveTo(center - 27, counterY - 2); context.lineTo(center - 7, boardY - 10); context.stroke();
+    context.fillStyle = '#f3c5a4'; context.beginPath(); context.arc(center - 7, boardY - 10, 5, 0, Math.PI * 2); context.fill();
+    context.strokeStyle = '#8b98a1'; context.lineWidth = 3;
+    context.beginPath(); context.moveTo(center + 25, counterY - 18); context.lineTo(center + 9, bladeY); context.stroke();
+    context.strokeStyle = '#40586b'; context.lineWidth = 1;
+    context.beginPath(); context.moveTo(center + 9, bladeY); context.lineTo(center + 4, boardY - 7); context.stroke();
+  } else {
+    // The cookie vendor lifts a cookie from the tray and sets it on the serving plate.
+    const cookieX = center + 34 + phase * 5;
+    const cookieY = counterY - 10 - Math.max(0, phase) * 8;
+    context.fillStyle = '#f2d9a2';
+    context.beginPath(); context.ellipse(center + 32, counterY - 2, 18, 5, 0, 0, Math.PI * 2); context.fill(); context.stroke();
+    context.fillStyle = '#d9a56f';
+    context.beginPath(); context.arc(cookieX, cookieY, 6, 0, Math.PI * 2); context.fill(); context.stroke();
+    context.strokeStyle = '#b6cde0'; context.lineWidth = 6;
+    context.beginPath(); context.moveTo(center - 23, counterY - 5); context.lineTo(cookieX - 5, cookieY); context.stroke();
+    context.fillStyle = '#f0c2a2'; context.beginPath(); context.arc(cookieX - 4, cookieY, 5, 0, Math.PI * 2); context.fill();
+  }
+  context.restore();
 }
 
 function drawCanteenPlayer(context: CanvasRenderingContext2D, player: { x: number; y: number }, state: GameState, seated: boolean, heldSnack: string): void {

@@ -325,7 +325,7 @@ window.addEventListener('request-signin', () => {
   document.querySelector<HTMLElement>('#home')?.classList.remove('quiz-page-hidden');
   const content = document.createElement('div');
   const message = document.createElement('p');
-  message.textContent = 'Sign in to save your points.';
+  message.textContent = 'Sign in to save progress and buy snacks.';
   const signIn = document.createElement('button');
   signIn.type = 'button';
   signIn.className = 'mt-5 rounded-xl bg-[#3375cb] px-5 py-3 font-semibold text-white';
@@ -416,6 +416,10 @@ enter?.addEventListener('click', () => {
       state.points = me.points;
       updateHud(state.points);
       enterClassroom(state.displayName || me.username);
+      if (state.scene === 'canteen') {
+        if (selectedShop) openShopPanel();
+        else { shopMessage(''); void refreshPoints(); void loadShop(); }
+      }
       password.value = '';
     } catch (err) {
       showLoginError(loginMessageOf(err));
@@ -446,6 +450,7 @@ logoutButton?.addEventListener('click', () => {
     clearAllPlaygroundDrafts();
     updateHud(state.points);
     renderShop();
+    window.dispatchEvent(new CustomEvent('canteen-menu-updated', { detail: shopItems }));
     shopMessage('');
     window.dispatchEvent(new CustomEvent('shop-selected', { detail: null }));
     document.querySelector<HTMLElement>('#nav-step')!.textContent = 'WELCOME';
@@ -510,7 +515,7 @@ function shopMessage(text: string, isError = false): void {
 }
 
 function showShopSignIn(): void {
-  shopMessage('Sign in to save your points.');
+  shopMessage('Sign in to spend points and buy snacks.');
   const message = document.querySelector<HTMLElement>('#shop-message');
   if (!message || message.querySelector('button')) return;
   const button = document.createElement('button');
@@ -569,8 +574,11 @@ async function loadShop(): Promise<void> {
   if (isGuestSession()) return;
   try {
     shopItems = await getItems();
+    window.dispatchEvent(new CustomEvent('canteen-menu-updated', { detail: shopItems }));
     renderShop();
   } catch (err) {
+    shopItems = [];
+    window.dispatchEvent(new CustomEvent('canteen-menu-updated', { detail: shopItems }));
     shopMessage(err instanceof ApiError ? err.message : 'Could not load the menu. Is the server running?', true);
   }
 }
@@ -622,7 +630,7 @@ window.addEventListener('shop-selected', (event: Event) => {
   document.querySelector<HTMLElement>('#shop-status')!.textContent = selectedShop ? 'COUNTER NEARBY' : 'A SMALL BREAK, WELL EARNED';
   document.querySelector<HTMLElement>('#shop-title')!.textContent = selectedShop ? selectedShop.name : 'Find your next treat.';
   document.querySelector<HTMLElement>('#shop-instructions')!.textContent = selectedShop
-    ? `${selectedShop.item} · pay at the shelf below.`
+    ? `${selectedShop.item} · choose an item below and press Buy.`
     : 'Prices come from the server. Buy only what you can afford.';
   if (selectedShop) openShopPanel();
 });
@@ -633,7 +641,7 @@ window.addEventListener('canteen-queue-update', (event: Event) => {
   const hint = document.querySelector<HTMLElement>('#canteen-queue-hint');
   if (count) count.textContent = `Queue: ${detail.waiting} waiting`;
   if (hint) hint.textContent = detail.playerAtCounter
-    ? 'Your turn! Choose a treat below. Escape closes the counter.'
+    ? 'Your turn! Choose an item below and press Buy. Escape closes the counter.'
     : detail.playerQueued
       ? 'You’re in line. The line moves forward as each person is served. Escape leaves the queue.'
       : 'Walk to the end of the line and press E to join. Escape leaves the queue.';
