@@ -6,6 +6,7 @@ from werkzeug.security import generate_password_hash
 
 from .app import app
 from .db import get_db
+from .routes.question_bank import QUESTION_BANK
 
 SEEDS_DIR = Path(__file__).with_name('seeds')
 LESSONS_SEED_FILE = SEEDS_DIR / 'lessons_seed.json'
@@ -77,6 +78,16 @@ def seed_database() -> None:
                 db.execute(
                     'UPDATE lessons SET content = ?, order_no = ? WHERE id = ?',
                     (content, lesson['order_no'], existing['id']),
+                )
+
+        for topic in seed['topics']:
+            topic_id = topic_ids[topic['slug']]
+            for text, options, answer, explanation in QUESTION_BANK.get(topic['title'], []):
+                db.execute(
+                    'INSERT INTO questions (topic_id, text, options, answer_index, explanation) '
+                    'SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS '
+                    '(SELECT 1 FROM questions WHERE topic_id = ? AND text = ?)',
+                    (topic_id, text, json.dumps(options), answer, explanation, topic_id, text),
                 )
 
         for name, cost in [('Snack', 20), ('Drink', 15), ('Lunch', 30), ('Cake', 25)]:
