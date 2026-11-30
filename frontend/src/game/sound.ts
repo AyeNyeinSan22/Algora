@@ -3,7 +3,7 @@ const VOLUME_KEY = 'algora-sound-volume-v1';
 const MAX_GAIN = 0.35;
 const DEFAULT_VOLUME = 50; // 50% of 0.35 = 0.175 master gain
 const FOOTSTEP_INTERVAL_MS = 280;
-const STEP_MS = 325; // ~92 BPM eighth-note cozy groove
+const STEP_MS = 240; // 125 BPM eighth-note bouncy lobby groove
 
 let ctx: AudioContext | null = null;
 let masterGain: GainNode | null = null;
@@ -17,18 +17,18 @@ let bgmStep = 0;
 let muted = readMuted();
 let volume = readVolume();
 
-// Cozy Cmaj7 -> Am7 -> Fmaj7 -> G6 pentatonic melody & soft pad (Hz)
+// Bouncy marimba-style lobby loop (125 BPM, C -> G -> Am -> F)
 const MELODY: ReadonlyArray<number | null> = [
-  523.25, null, 659.25, 783.99, 659.25, null, 587.33, 523.25,
-  440.0, null, 523.25, 659.25, 523.25, null, 440.0, null,
-  349.23, null, 440.0, 523.25, 659.25, null, 587.33, 523.25,
-  392.0, null, 493.88, 587.33, 659.25, null, 587.33, null,
+  523.25, 659.25, 783.99, null, 659.25, 783.99, 880.0, null,
+  783.99, 659.25, 587.33, null, 493.88, 587.33, 659.25, null,
+  440.0, 523.25, 659.25, null, 587.33, 523.25, 440.0, null,
+  349.23, 440.0, 523.25, null, 587.33, 659.25, 587.33, null,
 ];
-const CHORDS: ReadonlyArray<readonly number[]> = [
-  [261.63, 329.63, 392.0, 493.88], // Cmaj7
-  [220.0, 261.63, 329.63, 392.0],  // Am7
-  [174.61, 220.0, 261.63, 329.63], // Fmaj7
-  [196.0, 246.94, 293.66, 329.63], // G6
+const BASS: ReadonlyArray<number> = [
+  130.81, 261.63, 130.81, 261.63, 130.81, 261.63, 130.81, 261.63, // C
+  196.0, 293.66, 196.0, 293.66, 196.0, 293.66, 196.0, 293.66,    // G
+  110.0, 220.0, 110.0, 220.0, 110.0, 220.0, 110.0, 220.0,       // Am
+  174.61, 261.63, 174.61, 261.63, 196.0, 293.66, 196.0, 293.66, // F -> G
 ];
 
 function readMuted(): boolean {
@@ -95,35 +95,72 @@ function ensureContext(): AudioContext | null {
   return ctx;
 }
 
-function playBgmNote(freq: number, duration: number, type: OscillatorType, gain: number): void {
+function playMarimba(freq: number, duration: number, gain: number): void {
   if (!ctx || !bgmGain || muted || volume === 0) return;
   const start = ctx.currentTime;
-  const osc = ctx.createOscillator();
+  // Warm wooden body
+  const body = ctx.createOscillator();
+  const bodyEnv = ctx.createGain();
+  body.type = 'sine';
+  body.frequency.setValueAtTime(freq, start);
+  bodyEnv.gain.setValueAtTime(0.0001, start);
+  bodyEnv.gain.linearRampToValueAtTime(gain, start + 0.006);
+  bodyEnv.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  body.connect(bodyEnv);
+  bodyEnv.connect(bgmGain);
+  body.start(start);
+  body.stop(start + duration + 0.02);
+
+  // Snappy mallet overtone (4x harmonic, fast decay)
+  const mallet = ctx.createOscillator();
+  const malletEnv = ctx.createGain();
+  mallet.type = 'triangle';
+  mallet.frequency.setValueAtTime(freq * 4, start);
+  malletEnv.gain.setValueAtTime(gain * 0.35, start);
+  malletEnv.gain.exponentialRampToValueAtTime(0.0001, start + 0.032);
+  mallet.connect(malletEnv);
+  malletEnv.connect(bgmGain);
+  mallet.start(start);
+  mallet.stop(start + 0.045);
+}
+
+function playShaker(): void {
+  if (!ctx || !bgmGain || muted || volume === 0) return;
+  if (!noiseBuffer) {
+    const length = Math.floor(ctx.sampleRate * 0.03);
+    noiseBuffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+    }
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 5000;
   const env = ctx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, start);
-  env.gain.setValueAtTime(0.0001, start);
-  env.gain.linearRampToValueAtTime(gain, start + 0.02);
-  env.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-  osc.connect(env);
+  const start = ctx.currentTime;
+  env.gain.setValueAtTime(0.055, start);
+  env.gain.exponentialRampToValueAtTime(0.001, start + 0.025);
+  src.connect(hp);
+  hp.connect(env);
   env.connect(bgmGain);
-  osc.start(start);
-  osc.stop(start + duration + 0.02);
+  src.start(start);
 }
 
 function tickBgm(): void {
   if (muted || volume === 0 || !unlocked) return;
   if (!ensureContext()) return;
-  if (bgmStep % 8 === 0) {
-    const chord = CHORDS[Math.floor(bgmStep / 8) % CHORDS.length];
-    for (const note of chord) {
-      playBgmNote(note, 2.2, 'sine', 0.14);
-    }
-  }
-  const lead = MELODY[bgmStep % MELODY.length];
+  const idx = bgmStep % MELODY.length;
+  // Bouncy octave bass on every step
+  playMarimba(BASS[idx], 0.19, idx % 2 === 0 ? 0.24 : 0.16);
+  // Light off-beat shaker pulse
+  if (idx % 2 === 1) playShaker();
+  // Bouncy marimba lead
+  const lead = MELODY[idx];
   if (lead !== null) {
-    playBgmNote(lead, 0.42, 'triangle', 0.22);
-    playBgmNote(lead * 2, 0.22, 'sine', 0.05);
+    playMarimba(lead, 0.22, 0.28);
   }
   bgmStep = (bgmStep + 1) % MELODY.length;
 }
