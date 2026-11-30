@@ -331,15 +331,17 @@ export function treesVisualizer(): HTMLElement {
     const sequence = model.traverse(order);
     const visited: number[] = [];
     traversalOut.textContent = 'Traversal: …';
-    // Visit order with animation: light each node as it is "emitted"
-    const visitOrder = sequence;
-    for (const v of visitOrder) {
+    // Slow enough to follow: hold each node green, pause between visits.
+    for (const v of sequence) {
       const node = nodeEls.get(v);
       if (node) {
         node.classList.add('bg-[#d3f4e2]', 'border-[#238265]', 'shadow-md', 'scale-110');
-        await wait(260);
+        await wait(700);
         node.classList.remove('bg-[#d3f4e2]', 'border-[#238265]', 'shadow-md', 'scale-110');
         node.classList.add('bg-[#eaf2ff]', 'border-[#3375cb]');
+        await wait(350);
+      } else {
+        await wait(400);
       }
       visited.push(v);
       traversalOut.textContent = `Traversal: [${visited.join(', ')}]`;
