@@ -51,5 +51,5 @@ The build is written to `static/dist`; Flask serves the home at `/` and admin pa
 ## Parallel ownership
 
 - **Dev A (Hazel):** bookshelf, canteen, auth, and shared UI/API structure.
-- **Dev B (Fhil):** quiz UI and quiz admin structure.
+- **Dev B (Fhil and Yohan):** quiz UI and quiz admin structure.
 - Changes to `frontend/src/types.ts` and `backend/schema.sql` must be agreed before editing so both developers keep the contract aligned.
