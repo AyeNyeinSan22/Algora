@@ -265,7 +265,7 @@ app.innerHTML = `
             </div>
             <p class="mt-5 text-sm text-[#61738b]">Correct answer = +10 points</p>
           </aside>
-          <aside id="canteen-panel" class="hidden rounded-[22px] border border-[#dfe6ee] bg-white p-5 sm:p-6">
+          <aside id="canteen-panel" class="fixed right-4 top-16 z-50 hidden max-h-[calc(100vh-5rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-[22px] border border-[#dfe6ee] bg-white/95 p-5 shadow-2xl backdrop-blur sm:right-6 sm:p-6">
             <p id="shop-status" class="rounded-[10px] bg-[#fff7d7] px-3 py-2 text-[11px] font-bold tracking-wide text-[#826018]">A SMALL BREAK, WELL EARNED</p>
             <div class="mt-4 rounded-[16px] border border-[#f0dfb7] bg-[#fffaf0] p-4">
               <div class="flex items-center justify-between gap-2"><strong id="canteen-queue-count" class="text-sm text-[#5d4b2a]" aria-live="polite">Queue: 4 waiting</strong><span aria-hidden="true">🥪</span></div>

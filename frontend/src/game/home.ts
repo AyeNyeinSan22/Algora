@@ -106,6 +106,10 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
     customers.forEach((customer) => { line.queue.enqueue(customer); line.customers.push(customer); });
     announceQueue();
   };
+  const botCount = (): number => [...shopLines.values()].reduce(
+    (count, line) => count + line.customers.filter((customer) => customer.kind === 'bot').length,
+    departingBots.length,
+  );
   const joinQueue = (shop: CanteenShop): void => {
     const line = getLine(shop);
     if (playerQueued || playerAtCounter || seatedAt || line.queue.size >= 6) return;
@@ -277,7 +281,7 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
       if (line.arrivalTimer <= 0) {
         const isPlayerLine = shop.id === queueShop.id && (playerQueued || playerAtCounter);
         const botCapacity = isPlayerLine && playerQueued ? 6 : 5;
-        if (line.queue.size < botCapacity) {
+        if (botCount() < 5 && line.queue.size < botCapacity) {
           const bot = makeBot();
           if (line.queue.enqueue(bot)) { line.customers.push(bot); announceQueue(); }
         }
