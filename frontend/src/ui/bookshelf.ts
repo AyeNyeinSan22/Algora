@@ -8,6 +8,7 @@ import { PLAYGROUND_STARTERS } from '../data/playgroundStarters';
 import { getPlaygroundDraft, setPlaygroundDraft } from '../data/playgroundStore';
 import { cancelPython } from '../runner/pyRunner';
 import { closeModal, showModal } from '../game/ui';
+import { isGuestSession } from '../session';
 
 export type NavState = { view: 'picker' | 'topic' | 'lesson'; topicSlug?: string; lessonId?: string; tab?: 'lessons' | 'toolbox' | 'playground' };
 
@@ -411,6 +412,10 @@ function lessonPage(id: LessonId): HTMLElement | undefined {
     progress.isDone(lesson.topic_slug, id),
   );
   mark.addEventListener('click', () => {
+    if (isGuestSession()) {
+      window.dispatchEvent(new Event('request-signin'));
+      return;
+    }
     // Points option (a): reading a lesson only records the Done checkmark in localStorage.
     // The HUD reads its value from the server, so nothing is added to gameState here.
     if (!progress.markDone(lesson.topic_slug, id)) return;

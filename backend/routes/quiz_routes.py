@@ -121,11 +121,15 @@ def admin_view(row) -> dict:
 
 # ---------- Student endpoints ----------
 @bp.get('/api/topics/<int:topic_id>/questions')
-@login_required
 def questions(topic_id: int):
     """Up to 20 random questions from the topic. answerIndex and explanation are never included."""
     db = get_db()
-    if not topic_visible_to(db, topic_id, session['user_id']):
+    user_id = session.get('user_id')
+    if user_id is None:
+        topic = db.execute('SELECT id FROM topics WHERE id = ? AND is_public = 1 AND owner_id IS NULL', (topic_id,)).fetchone()
+    else:
+        topic = get_visible_topic(db, topic_id, user_id)
+    if topic is None:
         return error('Topic not found', 404)
     rows = db.execute(
         'SELECT id, topic_id, text, options FROM questions WHERE topic_id = ? ORDER BY RANDOM() LIMIT ?',
@@ -134,7 +138,6 @@ def questions(topic_id: int):
 
 
 @bp.get('/api/quiz/mixed/questions')
-@login_required
 def mixed_questions():
     """A 20-question quiz drawn from every public topic."""
     return ok(student_view(pick_mixed(get_db(), QUIZ_SIZE)))
@@ -154,20 +157,23 @@ def submit():
     if len(answers) > QUIZ_SIZE:
         return error(f'A quiz has at most {QUIZ_SIZE} questions', 400)
 
-    user_id = session['user_id']
+    user_id = session.get('user_id')
     db = get_db()
-    earns_points = True
+    earns_points = user_id is not None
     if mixed:
         bank_rows = db.execute(
             'SELECT q.id, q.options, q.answer_index, q.explanation FROM questions q '
             'JOIN topics t ON t.id = q.topic_id WHERE t.is_public = 1').fetchall()
     else:
-        topic = get_visible_topic(db, topic_id, user_id)
+        topic = get_visible_topic(db, topic_id, user_id) if user_id is not None else db.execute(
+            'SELECT id, title, is_public, owner_id FROM topics WHERE id = ? AND is_public = 1 AND owner_id IS NULL',
+            (topic_id,),
+        ).fetchone()
         if topic is None:
             return error('Topic not found', 404)
         # Quizzes a student wrote themselves (owner_id set) are practice only. Otherwise a student could
         # write easy questions for themselves and farm points.
-        earns_points = topic['owner_id'] is None
+        earns_points = earns_points and topic['owner_id'] is None
         bank_rows = db.execute(
             'SELECT id, options, answer_index, explanation FROM questions WHERE topic_id = ?', (topic_id,)).fetchall()
     bank = {r['id']: r for r in bank_rows}
@@ -192,7 +198,7 @@ def submit():
         q = bank[qid]
         correct = idx == q['answer_index']
         points = 0
-        if correct and earns_points:
+        if correct and earns_points and user_id is not None:
             # A question only pays out once per student, so replaying a quiz can't farm points.
             # The UNIQUE(user_id, question_id) constraint makes this safe even under double submits.
             inserted = db.execute(
@@ -205,7 +211,7 @@ def submit():
             'correctIndex': q['answer_index'], 'explanation': q['explanation'],
         })
 
-    total_points = add_points(user_id, earned)  # also commits the quiz_awards rows above
+    total_points = add_points(user_id, earned) if user_id is not None else 0  # commits quiz_awards too
     return ok({
         'results': results,
         'correctCount': sum(r['correct'] for r in results),

@@ -37,7 +37,7 @@ def _clear_failures(username: str) -> None:
 
 
 def public_user(row):
-    return {'id': row['id'], 'username': row['username'], 'role': row['role'], 'points': row['points'], 'avatarColor': row['avatar_color']}
+    return {'id': row['id'], 'username': row['username'], 'role': row['role'], 'points': row['points'], 'avatarColor': row['avatar_color'], 'avatarId': row['avatar']}
 
 
 @bp.post('/api/login')
@@ -102,6 +102,27 @@ def logout():
 @login_required
 def me():
     row = get_db().execute('SELECT * FROM users WHERE id = ?', (session['user_id'],)).fetchone()
+    if row is None:
+        session.clear()
+        return error('Authentication required', 401)
+    return jsonify(success=True, data=public_user(row))
+
+
+AVATAR_IDS = frozenset({'sky', 'coral', 'mint', 'violet', 'gold', 'rose'})
+
+
+@bp.patch('/api/me/avatar')
+@login_required
+def update_avatar():
+    body = request.get_json(silent=True) or {}
+    avatar_id = body.get('avatarId')
+    if not isinstance(avatar_id, str) or avatar_id not in AVATAR_IDS:
+        return error('avatarId is not available', 400)
+    db = get_db()
+    user_id = session['user_id']
+    db.execute('UPDATE users SET avatar = ? WHERE id = ?', (avatar_id, user_id))
+    db.commit()
+    row = db.execute('SELECT * FROM users WHERE id = ?', (user_id,)).fetchone()
     if row is None:
         session.clear()
         return error('Authentication required', 401)

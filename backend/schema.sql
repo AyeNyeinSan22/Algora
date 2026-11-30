@@ -5,7 +5,8 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'student',
   points INTEGER NOT NULL DEFAULT 100,
-  avatar_color TEXT NOT NULL DEFAULT '#3b6fd4'
+  avatar_color TEXT NOT NULL DEFAULT '#3b6fd4',
+  avatar TEXT NOT NULL DEFAULT 'sky'
 );
 
 -- Bookshelf: learning topics shown to students, with optional ownership for private topics.

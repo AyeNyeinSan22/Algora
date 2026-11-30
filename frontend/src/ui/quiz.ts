@@ -9,6 +9,7 @@ import {
 import type { MyQuestionDraft } from '../api';
 import type { AdminQuestion, QuizQuestion, SubmitRequest, Topic } from '../types';
 import { playError, playSuccess } from '../game/sound';
+import { isGuestSession } from '../session';
 
 export type QuizOptions = {
   onPointsChange?: (totalPoints: number) => void;
@@ -164,7 +165,7 @@ export function startQuiz(options: QuizOptions = {}): void {
         h('span', 'quiz-brand-mark', 'A'),
         h('div', '', h('p', 'quiz-eyebrow', eyebrow), h('h1', 'quiz-page-title', title))),
       h('div', 'quiz-top-actions',
-        h('span', 'quiz-points-pill', `★ ${totalPoints || document.querySelector<HTMLElement>('[data-points]')?.textContent?.replace('Points: ', '') || '0'} pts`),
+        h('span', 'quiz-points-pill', isGuestSession() ? 'Guest' : `★ ${totalPoints || document.querySelector<HTMLElement>('[data-points]')?.textContent?.replace('Points: ', '') || '0'} pts`),
         closeButton));
     return top;
   }
@@ -190,7 +191,8 @@ export function startQuiz(options: QuizOptions = {}): void {
   async function showTopics(): Promise<void> {
     render(header('Choose your study round'), h('div', 'quiz-loading', h('span', 'quiz-loader'), h('p', '', 'Loading classroom topics…')));
     try {
-      const [topics, myQuizzes] = await Promise.all([getTopics(), getMyQuizzes()]);
+      const topics = await getTopics();
+      const myQuizzes = isGuestSession() ? [] : await getMyQuizzes();
       let selectedSource: Source | null = null;
 
       const topicGrid = h('div', 'quiz-topic-grid');
@@ -229,7 +231,9 @@ export function startQuiz(options: QuizOptions = {}): void {
 
       const savedHeading = h('div', 'quiz-saved-heading',
         h('div', '', h('p', 'quiz-kicker', 'YOUR STUDY SETS'), h('h3', '', 'Saved quizzes')),
-        button('+ Create a quiz', 'quiz-primary-button quiz-create-button', () => { showMyQuizPage(); }));
+        isGuestSession()
+          ? button('Sign in to save points', 'quiz-primary-button quiz-create-button', () => { window.dispatchEvent(new Event('request-signin')); })
+          : button('+ Create a quiz', 'quiz-primary-button quiz-create-button', () => { showMyQuizPage(); }));
       const savedList = h('div', 'quiz-saved-list');
       if (myQuizzes.length === 0) {
         savedList.append(h('p', 'quiz-saved-empty', 'Make a quiz of your own and it will stay here for next time.'));
@@ -745,7 +749,9 @@ export function startQuiz(options: QuizOptions = {}): void {
             h('div', '', h('span', '', pointsEnabled ? 'POINTS THIS ROUND' : 'PRACTICE ONLY'), h('strong', '', pointsEnabled ? `+${pointsEarned}` : 'No points'))),
           h('div', 'quiz-results-actions',
             button('Try another topic', 'quiz-secondary-button', () => { void showTopics(); }),
-            button('Leaderboard', 'quiz-primary-button', () => { void showLeaderboard(); })),
+      isGuestSession()
+        ? button('Sign in to save your points', 'quiz-primary-button', () => { window.dispatchEvent(new Event('request-signin')); })
+        : button('Leaderboard', 'quiz-primary-button', () => { void showLeaderboard(); })),
           h('div', 'quiz-results-art',
             h('img', 'quiz-results-player', `${ASSET_BASE}player.svg`),
             h('img', 'quiz-results-desk', `${ASSET_BASE}desk-lower-left.svg`))),

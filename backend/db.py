@@ -33,6 +33,9 @@ def init_db() -> None:
     for name, definition in migrations.items():
         if name not in topic_columns:
             db.execute(f'ALTER TABLE topics ADD COLUMN {name} {definition}')
+    user_columns = {row['name'] for row in db.execute('PRAGMA table_info(users)')}
+    if 'avatar' not in user_columns:
+        db.execute("ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT 'sky'")
     db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_topics_slug ON topics(slug) WHERE slug IS NOT NULL')
     db.commit()
 

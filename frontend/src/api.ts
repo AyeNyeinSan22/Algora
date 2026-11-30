@@ -21,6 +21,7 @@ export async function request<T>(method: string, url: string, body?: unknown): P
 export const login = (username: string, password: string): Promise<User> => request('POST', '/api/login', { username, password });
 export const logout = (): Promise<{ message: string }> => request('POST', '/api/logout');
 export const getMe = (): Promise<User> => request('GET', '/api/me');
+export const updateAvatar = (avatarId: string): Promise<User> => request('PATCH', '/api/me/avatar', { avatarId });
 export const getTopics = (): Promise<Topic[]> => request('GET', '/api/topics');
 export const getLessons = (topicId: number): Promise<Lesson[]> => request('GET', `/api/topics/${topicId}/lessons`);
 export const getQuestions = (topicId: number): Promise<QuizQuestion[]> => request('GET', `/api/topics/${topicId}/questions`); // CHANGED: QuizQuestion[]

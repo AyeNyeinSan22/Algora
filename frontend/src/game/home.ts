@@ -9,6 +9,7 @@ import { HomeScene } from './homeWalkable';
 import { canteenRoom } from './rooms/canteenRoom';
 import { handleLibraryEscape } from '../ui/bookshelf';
 import type { InteractZone } from '../types';
+import { drawAvatar } from './avatar';
 
 const assetFiles = [
   'classroom.svg', 'bookshelf.svg', 'blackboard.svg', 'canteen.svg', 'desk-upper-left.svg',
@@ -25,7 +26,6 @@ let activeCanteenZone: InteractZone | null = null;
 let activeShop: CanteenShop | null = null;
 let selectedShop: CanteenShop | null = null;
 let activeExit = false;
-let selectedAvatar: 'boy' | 'girl' = 'girl';
 let debugEnabled = false;
 let canteenFacing: 'left' | 'right' | 'up' | 'down' = 'down';
 let canteenMoving = false;
@@ -50,9 +50,6 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
     image.src = `${import.meta.env.BASE_URL}assets/${file}`;
     images.set(file, image);
   }
-  window.addEventListener('avatar-change', (event: Event) => {
-    selectedAvatar = (event as CustomEvent<'boy' | 'girl'>).detail;
-  });
   const player = { x: playerStart.x, y: playerStart.y };
   let lastScene = state.scene;
   let previous = 0;
@@ -97,14 +94,14 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
     }
     context.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     if (state.scene === 'canteen') {
-      drawCanteen(context, player);
+      drawCanteen(context, player, state);
       activeZone = null;
       activeCanteenZone = findZone(player, canteenRoom.zones, canteenPlayerSize);
       const zoneId = activeCanteenZone?.id;
       activeShop = zoneId ? canteenShops.find((shop) => shop.id === zoneId) ?? null : null;
       drawShopHighlight(context, activeShop);
     } else {
-      drawScene(context, player);
+      drawScene(context, player, state);
       activeZone = findZone(player, zones);
       activeCanteenZone = null;
       activeShop = null;
@@ -192,17 +189,17 @@ function drawImage(context: CanvasRenderingContext2D, file: string, rect: Rect):
   if (image?.complete && image.naturalWidth > 0) context.drawImage(image, rect.x, rect.y, rect.w, rect.h);
 }
 
-function drawScene(context: CanvasRenderingContext2D, player: { x: number; y: number }): void {
+function drawScene(context: CanvasRenderingContext2D, player: { x: number; y: number }, state: GameState): void {
   drawImage(context, 'classroom.svg', sceneArt.room);
   zones.forEach((zone) => drawImage(context, `${zone.id === 'door' ? 'canteen' : zone.id}.svg`, zone));
   drawImage(context, 'plant-upper-left.svg', sceneArt.plantUpperLeft);
   drawImage(context, 'plant-upper-right.svg', sceneArt.plantUpperRight);
   obstacles.forEach((obstacle, index) => drawImage(context, deskAssets[index], obstacle));
-  drawImage(context, 'player.svg', { ...player, ...playerSize });
+  drawAvatar(context, state.avatarId, 'down', player.x, player.y, playerSize.w, playerSize.h);
   drawZoneLabels(context);
 }
 
-function drawCanteen(context: CanvasRenderingContext2D, player: { x: number; y: number }): void {
+function drawCanteen(context: CanvasRenderingContext2D, player: { x: number; y: number }, state: GameState): void {
   drawImage(context, 'canteen-room.svg', canteenArt.room);
   canteenShops.forEach((shop) => drawImage(context, `${shop.id === 'juice' ? 'juice' : shop.id === 'sandwich' ? 'sandwich' : 'cookie'}-shop.svg`, shop));
   drawImage(context, 'canteen-plant-left.svg', canteenArt.plantLeft);
@@ -210,9 +207,9 @@ function drawCanteen(context: CanvasRenderingContext2D, player: { x: number; y: 
   drawImage(context, 'canteen-table-left.svg', canteenTables[0]);
   drawImage(context, 'canteen-table-right.svg', canteenTables[1]);
   drawCanteenExit(context, activeExit);
-  drawCanteenPlayer(context, player);
+  drawCanteenPlayer(context, player, state);
   for (const shop of canteenShops) {
-    drawCanteenLabel(context, shop.name, `${shop.price} points`, shop.x + shop.w / 2);
+    drawCanteenLabel(context, shop.name, 'Open menu', shop.x + shop.w / 2);
   }
 }
 
@@ -234,25 +231,14 @@ function drawCanteenLabel(context: CanvasRenderingContext2D, title: string, pric
   pill(centerX - 65, 217, 130, price, '#826018', '700 16px Inter, ui-sans-serif, system-ui, sans-serif');
 }
 
-function drawCanteenPlayer(context: CanvasRenderingContext2D, player: { x: number; y: number }): void {
-  const prefix = selectedAvatar === 'boy' ? 'boy' : 'canteen-player';
-  const bob = canteenMoving ? Math.sin(canteenWalkTime * Math.PI * 18) * 2.5 : 0;
-  const tilt = canteenMoving ? Math.sin(canteenWalkTime * Math.PI * 18) * 0.04 : 0;
-  const cx = player.x + canteenPlayerSize.w / 2;
-  const cy = player.y + canteenPlayerSize.h / 2 + bob;
-  context.save();
-  context.translate(cx, cy);
-  context.rotate(tilt);
-  if (canteenFacing === 'left') context.scale(-1, 1);
-  drawImage(context, `${prefix}-head.svg`, { x: 5 - canteenPlayerSize.w / 2, y: -canteenPlayerSize.h / 2, w: 42, h: 34 });
-  drawImage(context, `${prefix}-sweater.svg`, { x: 7 - canteenPlayerSize.w / 2, y: 29 - canteenPlayerSize.h / 2, w: 36, h: 23 });
-  drawImage(context, `${prefix}-legs.svg`, { x: 13 - canteenPlayerSize.w / 2, y: 48 - canteenPlayerSize.h / 2, w: 26, h: 20 });
-  context.restore();
+function drawCanteenPlayer(context: CanvasRenderingContext2D, player: { x: number; y: number }, state: GameState): void {
+  const facing = canteenFacing === 'left' ? 'left' : canteenFacing === 'right' ? 'right' : canteenFacing === 'up' ? 'up' : 'down';
+  drawAvatar(context, state.avatarId, facing, player.x, player.y, canteenPlayerSize.w, canteenPlayerSize.h, { moving: canteenMoving, time: canteenWalkTime });
   context.save();
   context.fillStyle = '#172b45';
   context.font = '600 12px Inter, ui-sans-serif, system-ui, sans-serif';
   context.textAlign = 'center';
-  context.fillText('alex', player.x + canteenPlayerSize.w / 2, player.y + canteenPlayerSize.h + 12);
+  context.fillText(state.displayName, player.x + canteenPlayerSize.w / 2, player.y + canteenPlayerSize.h + 12);
   context.restore();
 }
 
