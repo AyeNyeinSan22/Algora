@@ -1,0 +1,50 @@
+import type { GameState } from './types';
+import type { Rect, RoomConfig, Scene, OnSit, OnStand, InteractZone } from '../types';
+import { getMovement } from './input';
+const W=960,H=540,SIZE={w:60,h:95};
+const assetCache = new Map<string, HTMLImageElement>();
+const imageFor = (file:string):HTMLImageElement => { let image=assetCache.get(file); if(!image){image=new Image();image.src=`${import.meta.env.BASE_URL}assets/${file}`;assetCache.set(file,image);} return image; };
+export function toWorld(clientX:number,clientY:number,canvas:HTMLCanvasElement):{x:number;y:number} { const rect=canvas.getBoundingClientRect(); const scale=Math.min(rect.width/W,rect.height/H); return {x:(clientX-rect.left)/scale,y:(clientY-rect.top)/scale}; }
+const hit=(a:Rect,b:Rect):boolean=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+export class WalkableScene implements Scene {
+ player:{x:number;y:number}; active:InteractZone|null=null; seated:string|null=null; debug=false;
+ private badgeLabel='';
+ private standingPosition:{x:number;y:number}|null=null;
+ constructor(readonly config:RoomConfig, readonly state:GameState, readonly badge:HTMLElement, readonly onSit:OnSit=()=>{}, readonly onStand:OnStand=()=>{}) { this.player={...config.spawn}; }
+ update(dt:number):void { if(this.state.modalOpen)return; if(this.seated)return; const m=getMovement(), len=Math.hypot(m.x,m.y)||1, dx=m.x/len*180*dt,dy=m.y/len*180*dt; this.axis(dx,0);this.axis(0,dy);this.active=this.nearest(); }
+ private axis(dx:number,dy:number):void { const b={x:this.player.x+dx,y:this.player.y+dy,...SIZE}; const bounds=this.config.bounds??{x:0,y:0,w:W,h:H};if(b.x<bounds.x||b.y<bounds.y||b.x+b.w>bounds.x+(this.config.bounds?.w??W)||b.y+b.h>bounds.y+(this.config.bounds?.h??H)||this.config.obstacles.some(o=>hit(b,o)))return;this.player.x+=dx;this.player.y+=dy; }
+ interact():void { if(this.state.modalOpen)return; if(this.seated){this.stand();return;} if(this.active?.debugLabel){this.active.onInteract();return;} const seat=this.config.seats?.find(s=>Math.hypot(this.player.x+30-s.x-s.w/2,this.player.y+47-s.y-s.h/2)<45);if(seat){this.standingPosition={...this.player};this.player={x:seat.seatX,y:seat.seatY};this.seated=seat.id;this.onSit(seat.id);return;}this.active?.onInteract(); }
+ escape():void { if(this.seated)this.stand(); }
+ private stand():void { const id=this.seated;if(!id)return;if(this.standingPosition)this.player=this.standingPosition;this.standingPosition=null;this.seated=null;this.state.seated=false;this.onStand(id); }
+ draw(ctx:CanvasRenderingContext2D):void {
+  const bg=imageFor(this.config.background);
+  ctx.imageSmoothingEnabled=true;
+  if(bg.complete&&bg.naturalWidth)ctx.drawImage(bg,0,0,W,H);
+  for(const a of this.config.art??[]){const im=imageFor(a.file);ctx.imageSmoothingEnabled=!a.pixelArt;if(im.complete&&im.naturalWidth)ctx.drawImage(im,a.rect.x,a.rect.y,a.rect.w,a.rect.h);}
+  if(this.active){ctx.save();ctx.strokeStyle='#3375cb';ctx.lineWidth=3;ctx.setLineDash([8,5]);ctx.strokeRect(this.active.x,this.active.y,this.active.w,this.active.h);ctx.restore();}
+  const avatar=imageFor('player.svg');ctx.imageSmoothingEnabled=false;
+  if(avatar.complete&&avatar.naturalWidth)ctx.drawImage(avatar,this.player.x,this.player.y,SIZE.w,SIZE.h);else {ctx.fillStyle='#3375cb';ctx.fillRect(this.player.x,this.player.y,SIZE.w,SIZE.h);}
+  if(this.debug){
+   ctx.save();ctx.lineWidth=2;ctx.strokeStyle='#ef4444';
+   for(const o of this.config.obstacles)ctx.strokeRect(o.x,o.y,o.w,o.h);
+   ctx.strokeStyle='#2563eb';ctx.font='11px ui-monospace, monospace';
+   for(const z of this.config.zones){
+    ctx.strokeRect(z.x,z.y,z.w,z.h);
+    if(z.debugLabel){const labelWidth=ctx.measureText(z.debugLabel).width+8;ctx.fillStyle='#fff';ctx.fillRect(z.x,z.y-14,labelWidth,13);ctx.fillStyle='#172b45';ctx.fillText(z.debugLabel,z.x+4,z.y-4);}
+   }
+   for(const seat of this.config.seats??[])ctx.strokeRect(seat.x,seat.y,seat.w,seat.h);
+   ctx.strokeRect(this.player.x,this.player.y,SIZE.w,SIZE.h);ctx.restore();
+  }
+  const nearby=this.active;this.badge.classList.toggle('hidden',!nearby||this.state.modalOpen);
+  const nextBadgeLabel=nearby?.label??'';
+  if(nextBadgeLabel!==this.badgeLabel){
+   this.badgeLabel=nextBadgeLabel;this.badge.replaceChildren();
+   if(nearby){
+    const key=document.createElement('span');key.className='rounded-md bg-[#fff7d7] px-2 py-1 font-bold text-[#826018]';key.textContent='Press E';
+    const text=document.createElement('span');text.textContent=nearby.label;
+    this.badge.append(key,text);
+   }
+  }
+ }
+ private nearest():InteractZone|null { let best:InteractZone|null=null,d=Infinity;for(const z of this.config.zones){const body={...this.player,...SIZE};const gapX=Math.max(0,z.x-(body.x+body.w),body.x-(z.x+z.w)),gapY=Math.max(0,z.y-(body.y+body.h),body.y-(z.y+z.h)),n=Math.hypot(gapX,gapY);if((hit(body,z)||n<=28)&&n<d){best=z;d=n;}}return best; }
+}

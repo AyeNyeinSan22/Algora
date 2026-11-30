@@ -5,11 +5,11 @@ export function showModal(title: string, content: string | HTMLElement): void {
   const backdrop = document.createElement('div');
   backdrop.className = 'fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4';
   const dialog = document.createElement('section');
-  dialog.className = 'w-full max-w-lg rounded-2xl bg-white p-7 shadow-xl';
+  dialog.className = 'w-full max-w-[min(90vw,900px)] rounded-2xl bg-white p-7 shadow-xl';
   dialog.setAttribute('role', 'dialog');
   dialog.setAttribute('aria-modal', 'true');
   const heading = document.createElement('h2');
-  heading.className = 'text-2xl font-bold';
+  heading.className = 'text-2xl font-bold lg:text-3xl';
   heading.textContent = title;
   const body = typeof content === 'string' ? document.createElement('p') : content;
   if (typeof content === 'string') body.textContent = content;
