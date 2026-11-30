@@ -4,6 +4,13 @@ import { getMovement } from './input';
 const W=960,H=540,SIZE={w:60,h:95};
 const assetCache = new Map<string, HTMLImageElement>();
 const imageFor = (file:string):HTMLImageElement => { let image=assetCache.get(file); if(!image){image=new Image();image.src=`${import.meta.env.BASE_URL}assets/${file}`;assetCache.set(file,image);} return image; };
+const PLAYER_SPRITES:Record<Facing,string> = {
+ down: 'player/player_front.png',
+ up: 'player/player_back.png',
+ right: 'player/player_side.png',
+ left: 'player/player_side.png',
+};
+const readyImage = (file:string):HTMLImageElement|null => { const im=imageFor(file); return im.complete&&im.naturalWidth>0?im:null; };
 export function toWorld(clientX:number,clientY:number,canvas:HTMLCanvasElement):{x:number;y:number} { const rect=canvas.getBoundingClientRect(); const scale=Math.min(rect.width/W,rect.height/H); return {x:(clientX-rect.left)/scale,y:(clientY-rect.top)/scale}; }
 const hit=(a:Rect,b:Rect):boolean=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 export type Facing = 'left' | 'right' | 'up' | 'down';
@@ -37,14 +44,19 @@ export class WalkableScene implements Scene {
   for(const a of this.config.art??[]){const im=imageFor(a.file);ctx.imageSmoothingEnabled=!a.pixelArt;if(im.complete&&im.naturalWidth)ctx.drawImage(im,a.rect.x,a.rect.y,a.rect.w,a.rect.h);}
   this.drawUnderPlayer(ctx);
   if(this.active){ctx.save();ctx.strokeStyle='#3375cb';ctx.lineWidth=3;ctx.setLineDash([8,5]);ctx.strokeRect(this.active.x,this.active.y,this.active.w,this.active.h);ctx.restore();}
-  const avatar=imageFor('player.svg');ctx.imageSmoothingEnabled=false;
+  const sprite=readyImage(PLAYER_SPRITES[this.facing])??readyImage(PLAYER_SPRITES.down)??readyImage('player.svg');
+  ctx.imageSmoothingEnabled=true;
   const bob=this.moving?Math.sin(this.walkTime*Math.PI*18)*2.5:0;
   const tilt=this.moving?Math.sin(this.walkTime*Math.PI*18)*0.04:0;
   ctx.save();
-  ctx.translate(this.player.x+SIZE.w/2,this.player.y+SIZE.h/2+bob);
+  ctx.translate(this.player.x+SIZE.w/2,this.player.y+SIZE.h+bob);
   ctx.rotate(tilt);
   if(this.facing==='left')ctx.scale(-1,1);
-  if(avatar.complete&&avatar.naturalWidth)ctx.drawImage(avatar,-SIZE.w/2,-SIZE.h/2,SIZE.w,SIZE.h);else {ctx.fillStyle='#3375cb';ctx.fillRect(-SIZE.w/2,-SIZE.h/2,SIZE.w,SIZE.h);}
+  if(sprite){
+   const fit=Math.min(SIZE.w/sprite.naturalWidth,SIZE.h/sprite.naturalHeight);
+   const drawW=sprite.naturalWidth*fit, drawH=sprite.naturalHeight*fit;
+   ctx.drawImage(sprite,-drawW/2,-drawH,drawW,drawH);
+  }else {ctx.fillStyle='#3375cb';ctx.fillRect(-SIZE.w/2,-SIZE.h,SIZE.w,SIZE.h);}
   ctx.restore();
   if(this.debug){
    ctx.save();ctx.lineWidth=2;ctx.strokeStyle='#ef4444';
