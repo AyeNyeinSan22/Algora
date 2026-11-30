@@ -73,15 +73,19 @@ export class ArrayModel<T> {
     return { ok: true, capacity: nextCap, copied: this.count };
   }
 
-  reset(initialCapacity = 5): void {
+  reset(initialCapacity = 5, seed: readonly T[] = []): void {
     this.cap = Math.max(1, initialCapacity);
     this.slots = Array.from({ length: this.cap }, () => undefined);
-    this.count = 0;
+    const n = Math.min(seed.length, this.cap);
+    for (let i = 0; i < n; i += 1) this.slots[i] = seed[i];
+    this.count = n;
   }
 }
 
-const DURATION_MS = 350;
+const DURATION_MS = 400;
 const INITIAL_CAPACITY = 5;
+// Example values so the board is never blank on first open.
+const EXAMPLE_VALUES = ['10', '20', '30'] as const;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, classes = '', text?: string): HTMLElementTagNameMap[K] {
   const value = document.createElement(tag);
@@ -101,7 +105,11 @@ function wait(ms: number): Promise<void> {
 
 async function animate(elNode: HTMLElement, frames: Keyframe[], duration = DURATION_MS): Promise<void> {
   if (!motionOk()) return;
-  const anim = elNode.animate(frames, { duration, easing: 'ease-out', fill: 'forwards' });
+  const anim = elNode.animate(frames, {
+    duration,
+    easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+    fill: 'forwards',
+  });
   try {
     await anim.finished;
   } catch {
@@ -112,6 +120,7 @@ async function animate(elNode: HTMLElement, frames: Keyframe[], duration = DURAT
 
 export function arrayVisualizer(): HTMLElement {
   const model = new ArrayModel<string>(INITIAL_CAPACITY);
+  model.reset(INITIAL_CAPACITY, EXAMPLE_VALUES);
   let moves = 0;
   let busy = false;
 
@@ -119,7 +128,7 @@ export function arrayVisualizer(): HTMLElement {
   wrap.setAttribute('aria-label', 'Array visualizer');
   wrap.append(el('h4', 'text-base font-bold text-[#172b45]', 'Array visualizer'));
 
-  const slotsRow = el('div', 'flex flex-wrap items-end gap-2');
+  const slotsRow = el('div', 'flex flex-wrap items-end gap-3');
   slotsRow.setAttribute('role', 'list');
   slotsRow.setAttribute('aria-label', 'Array slots');
   wrap.append(slotsRow);
@@ -142,6 +151,7 @@ export function arrayVisualizer(): HTMLElement {
   valueInput.type = 'text';
   valueInput.maxLength = 3;
   valueInput.placeholder = 'val';
+  valueInput.value = '5';
   valueInput.setAttribute('aria-label', 'Value (max 3 characters)');
   const valueLabel = el('label', 'flex flex-col gap-1 text-xs font-semibold text-[#61738b]');
   valueLabel.append(document.createTextNode('Value'), valueInput);
@@ -214,17 +224,45 @@ export function arrayVisualizer(): HTMLElement {
     if (!cell) return;
     cell.textContent = text;
     cell.setAttribute('aria-label', text === '' ? `Empty slot ${index}` : `Slot ${index}: ${text}`);
+    cell.classList.toggle('border-dashed', text === '');
+    cell.classList.toggle('border-[#c5d0dc]', text === '');
+    cell.classList.toggle('border-[#dfe6ee]', text !== '');
+    cell.classList.toggle('bg-white', text !== '');
+    cell.classList.toggle('bg-[#f7fafc]', text === '');
   }
 
   function cellText(index: number): string {
     return cells[index]?.textContent ?? '';
   }
 
-  function highlight(cell: HTMLDivElement, on: boolean): void {
-    cell.classList.toggle('bg-[#eaf2ff]', on);
-    cell.classList.toggle('border-[#3375cb]', on);
-    cell.classList.toggle('bg-[#f7fafc]', !on);
+  /** Moving item: amber flash so the eye follows the value. */
+  function markMoving(cell: HTMLDivElement, on: boolean): void {
+    cell.classList.toggle('bg-[#fff3bf]', on);
+    cell.classList.toggle('border-[#e6a700]', on);
+    cell.classList.toggle('shadow-md', on);
+    if (!on) {
+      const empty = (cell.textContent ?? '') === '';
+      cell.classList.toggle('bg-white', !empty);
+      cell.classList.toggle('bg-[#f7fafc]', empty);
+      cell.classList.toggle('border-[#dfe6ee]', !empty);
+      cell.classList.toggle('border-[#c5d0dc]', empty);
+      cell.classList.toggle('border-dashed', empty);
+    }
+  }
+
+  /** Target cell for a new value: green flash. */
+  function markTarget(cell: HTMLDivElement, on: boolean): void {
+    cell.classList.toggle('bg-[#d3f4e2]', on);
+    cell.classList.toggle('border-[#238265]', on);
     cell.classList.toggle('border-[#dfe6ee]', !on);
+    cell.classList.toggle('bg-white', !on);
+  }
+
+  /** Deleted value: red flash while it fades away. */
+  function markRemoved(cell: HTMLDivElement, on: boolean): void {
+    cell.classList.toggle('bg-[#ffe0e0]', on);
+    cell.classList.toggle('border-[#c23b3b]', on);
+    cell.classList.toggle('text-[#c23b3b]', on);
   }
 
   function buildSlots(): HTMLDivElement[] {
@@ -234,10 +272,16 @@ export function arrayVisualizer(): HTMLElement {
     for (let i = 0; i < model.capacity; i += 1) {
       const slot = el('div', 'flex flex-col items-center gap-1');
       slot.setAttribute('role', 'listitem');
-      const cell = el('div', 'flex h-12 w-14 items-center justify-center rounded-lg border-2 border-[#dfe6ee] bg-[#f7fafc] font-mono text-sm font-semibold text-[#172b45] transition duration-300 motion-reduce:transition-none');
+      const cell = el('div', 'flex h-14 w-16 items-center justify-center rounded-lg border-2 font-mono text-base font-bold text-[#172b45] transition duration-300 motion-reduce:transition-none');
       const value = snapshot[i];
       cell.textContent = value === undefined ? '' : value;
-      cell.setAttribute('aria-label', value === undefined ? `Empty slot ${i}` : `Slot ${i}: ${value}`);
+      if (value === undefined) {
+        cell.className += ' border-dashed border-[#c5d0dc] bg-[#f7fafc]';
+        cell.setAttribute('aria-label', `Empty slot ${i}`);
+      } else {
+        cell.className += ' border-[#dfe6ee] bg-white';
+        cell.setAttribute('aria-label', `Slot ${i}: ${value}`);
+      }
       slot.append(cell, el('div', 'text-xs font-semibold text-[#61738b]', String(i)));
       slotsRow.append(slot);
       built.push(cell);
@@ -252,65 +296,79 @@ export function arrayVisualizer(): HTMLElement {
     renderMeta();
   }
 
+  /** Value drops from above into the slot with a soft bounce. */
   async function dropIn(index: number, text: string): Promise<void> {
     const cell = cells[index];
     if (!cell) return;
+    markTarget(cell, true);
     setCell(index, text);
+    cell.classList.remove('border-dashed');
+    cell.classList.add('border-[#238265]', 'bg-[#d3f4e2]');
     await animate(cell, [
-      { opacity: '0', transform: 'translateY(-18px)' },
-      { opacity: '1', transform: 'translateY(0)' },
-    ]);
+      { opacity: '0', transform: 'translateY(-28px) scale(0.85)' },
+      { opacity: '1', transform: 'translateY(4px) scale(1.05)', offset: 0.7 },
+      { opacity: '1', transform: 'translateY(0) scale(1)' },
+    ], 450);
+    await wait(180);
+    markTarget(cell, false);
   }
 
+  /** Value shrinks, flashes red, and vanishes — slot becomes empty. */
   async function fadeOut(index: number): Promise<void> {
     const cell = cells[index];
     if (!cell) return;
+    markRemoved(cell, true);
     await animate(cell, [
-      { opacity: '1' },
-      { opacity: '0' },
-    ]);
+      { opacity: '1', transform: 'scale(1)' },
+      { opacity: '0', transform: 'scale(0.55)' },
+    ], 380);
     setCell(index, '');
-    await animate(cell, [{ opacity: '0' }, { opacity: '1' }], 120);
+    cell.classList.remove('text-[#c23b3b]', 'border-[#c23b3b]', 'bg-[#ffe0e0]');
+    await animate(cell, [{ opacity: '0' }, { opacity: '1' }], 160);
   }
 
+  /** One step right: amber highlight slides into the next slot. */
   async function shiftRightOne(from: number): Promise<void> {
     const cell = cells[from];
     const text = cellText(from);
     if (!cell || text === '') return;
-    highlight(cell, true);
-    const width = cell.getBoundingClientRect().width + 8;
+    markMoving(cell, true);
+    const width = cell.getBoundingClientRect().width + 12;
     await animate(cell, [
       { transform: 'translateX(0)' },
+      { transform: `translateX(${width}px) scale(1.06)` },
       { transform: `translateX(${width}px)` },
-    ]);
+    ], 380);
     setCell(from + 1, text);
     setCell(from, '');
     await animate(cell, [
       { transform: `translateX(${width}px)` },
       { transform: 'translateX(0)' },
-    ], 120);
-    highlight(cell, false);
-    if (motionOk()) await wait(40);
+    ], 140);
+    markMoving(cell, false);
+    if (motionOk()) await wait(60);
   }
 
+  /** One step left: amber highlight slides into the previous slot. */
   async function shiftLeftOne(from: number): Promise<void> {
     const cell = cells[from];
     const text = cellText(from);
     if (!cell || text === '') return;
-    highlight(cell, true);
-    const width = cell.getBoundingClientRect().width + 8;
+    markMoving(cell, true);
+    const width = cell.getBoundingClientRect().width + 12;
     await animate(cell, [
       { transform: 'translateX(0)' },
+      { transform: `translateX(${-width}px) scale(1.06)` },
       { transform: `translateX(${-width}px)` },
-    ]);
+    ], 380);
     setCell(from - 1, text);
     setCell(from, '');
     await animate(cell, [
       { transform: `translateX(${-width}px)` },
       { transform: 'translateX(0)' },
-    ], 120);
-    highlight(cell, false);
-    if (motionOk()) await wait(40);
+    ], 140);
+    markMoving(cell, false);
+    if (motionOk()) await wait(60);
   }
 
   async function runAppend(): Promise<void> {
@@ -338,6 +396,7 @@ export function arrayVisualizer(): HTMLElement {
     if (index === null) { log(`Insert index must be between 0 and ${model.size}.`); return; }
     if (model.isFull) { log('Insert blocked: array is full. Grow first.'); return; }
     setBusy(true);
+    // Shift items right one-by-one (from the end), then drop the new value in.
     for (let i = model.size - 1; i >= index; i -= 1) {
       await shiftRightOne(i);
     }
@@ -364,7 +423,9 @@ export function arrayVisualizer(): HTMLElement {
     }
     setBusy(true);
     const removed = cellText(index);
+    // 1) The value at this index fades out and disappears.
     await fadeOut(index);
+    // 2) Items on its right slide left one-by-one with an amber highlight.
     for (let i = index + 1; i < model.size; i += 1) {
       await shiftLeftOne(i);
     }
@@ -386,8 +447,8 @@ export function arrayVisualizer(): HTMLElement {
     if (model.size === 0) { log('Pop on empty array: no steps.'); return; }
     setBusy(true);
     const at = model.size - 1;
-    await fadeOut(at);
     const popped = cellText(at);
+    await fadeOut(at);
     const result = model.pop();
     if (result.ok) {
       moves += 1;
@@ -400,10 +461,10 @@ export function arrayVisualizer(): HTMLElement {
   async function runReset(): Promise<void> {
     if (busy) return;
     setBusy(true);
-    model.reset(INITIAL_CAPACITY);
+    model.reset(INITIAL_CAPACITY, EXAMPLE_VALUES);
     moves = 0;
     logLines.length = 0;
-    log('Reset: empty array, capacity 5, moves 0.');
+    log(`Reset: example array [${EXAMPLE_VALUES.join(', ')}], capacity 5, moves 0.`);
     refreshSlots();
     setBusy(false);
   }
@@ -418,13 +479,13 @@ export function arrayVisualizer(): HTMLElement {
       for (let i = 0; i < oldCount; i += 1) {
         const cell = cells[i];
         if (!cell) continue;
-        highlight(cell, true);
+        markMoving(cell, true);
         await animate(cell, [
           { transform: 'scale(1)' },
-          { transform: 'scale(1.08)' },
+          { transform: 'scale(1.12)' },
           { transform: 'scale(1)' },
-        ], 200);
-        highlight(cell, false);
+        ], 220);
+        markMoving(cell, false);
       }
       moves += result.copied;
       log(`Grow: doubled capacity to ${result.capacity}, copied ${result.copied} items (O(n))`);
@@ -435,7 +496,7 @@ export function arrayVisualizer(): HTMLElement {
 
   growBtn.addEventListener('click', () => { void runGrow(); });
 
-  log('Ready. Append, insert, delete, pop, or reset the array.');
+  log(`Example array [${EXAMPLE_VALUES.join(', ')}] loaded. Try Delete at index 0 — value fades, then items slide left.`);
   renderMeta();
 
   return wrap;
