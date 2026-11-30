@@ -1,5 +1,5 @@
 import './style.css';
-import { ApiError, buyItem, getItems, getMe, getPoints, login as apiLogin, logout as apiLogout, updateAvatar } from './api';
+import { ApiError, buyItem, getItems, getPoints, loginWithEmail as apiLogin, logout as apiLogout, registerAccount, updateProfile } from './api';
 import { clearAllPlaygroundDrafts } from './data/playgroundStore';
 import { initHome } from './game/home';
 import type { CanteenShop, GameState } from './game/types';
@@ -113,17 +113,31 @@ function showAvatar(): void {
 }
 
 function showLogin(): void {
+  setAccountMode('signin');
   showSaveProgress();
 }
 
 function showSaveProgress(): void {
   if (profileNameInput && !saveProfile()) return;
-  const username = document.querySelector<HTMLInputElement>('#username');
-  const profileName = state.displayName.trim();
-  if (username && /^[A-Za-z0-9_]{2,20}$/.test(profileName)) username.value = profileName;
   const panel = document.querySelector<HTMLElement>('.save-profile-card');
   if (panel) paintProfilePreview(panel);
   showPage('save');
+}
+
+let accountMode: 'register' | 'signin' = 'register';
+function setAccountMode(mode: 'register' | 'signin'): void {
+  accountMode = mode;
+  const title = document.querySelector<HTMLElement>('#account-title');
+  const subtitle = document.querySelector<HTMLElement>('#account-subtitle');
+  const password = document.querySelector<HTMLInputElement>('#password');
+  const enterButton = document.querySelector<HTMLButtonElement>('#enter');
+  const toggle = document.querySelector<HTMLButtonElement>('#account-mode-toggle');
+  if (title) title.textContent = mode === 'register' ? 'Create your account' : 'Welcome back';
+  if (subtitle) subtitle.textContent = mode === 'register' ? 'Save your name, avatar and progress with email.' : 'Sign in with the email and password you registered.';
+  if (password) password.autocomplete = mode === 'register' ? 'new-password' : 'current-password';
+  if (enterButton) enterButton.textContent = mode === 'register' ? 'Create account & play' : 'Sign in & play';
+  if (toggle) toggle.textContent = mode === 'register' ? 'Already have an account? Sign in' : 'New here? Create an account';
+  clearLoginError();
 }
 
 function startGuest(): void {
@@ -206,14 +220,15 @@ app.innerHTML = `
         </aside>
         <div class="save-form">
           <p class="splash-eyebrow">03 / 03 · OPTIONAL</p>
-          <h1>Keep your progress?</h1>
-          <p>Sign in to return to your lessons and rewards.</p>
-          <label for="username">Username</label>
-          <input id="username" type="text" minlength="2" maxlength="20" pattern="[A-Za-z0-9_]+" autocomplete="username" required />
+          <h1 id="account-title">Create your account</h1>
+          <p id="account-subtitle">Save your name, avatar and progress with email.</p>
+          <label for="email">Email</label>
+          <input id="email" type="email" maxlength="254" autocomplete="email" required />
           <label for="password">Password</label>
-          <input id="password" type="password" minlength="6" autocomplete="current-password" required />
+          <input id="password" type="password" minlength="6" autocomplete="new-password" required />
           <p id="login-error" class="profile-error hidden" role="alert"></p>
-          <button id="enter" type="button" class="pixel-button primary">Sign in &amp; play</button>
+          <button id="enter" type="button" class="pixel-button primary">Create account &amp; play</button>
+          <button id="account-mode-toggle" type="button" class="account-mode-toggle">Already have an account? Sign in</button>
           <button id="continue-guest" type="button" class="pixel-button secondary">Continue as guest</button>
         </div>
       </div>
@@ -282,6 +297,14 @@ document.querySelector<HTMLButtonElement>('#avatar-back')?.addEventListener('cli
 document.querySelector<HTMLButtonElement>('#avatar-continue')?.addEventListener('click', showSaveProgress);
 document.querySelector<HTMLButtonElement>('#continue-guest')?.addEventListener('click', startGuest);
 document.querySelector<HTMLButtonElement>('#login-back')?.addEventListener('click', () => showPage('avatar'));
+document.querySelector<HTMLButtonElement>('#account-mode-toggle')?.addEventListener('click', () => {
+  setAccountMode(accountMode === 'register' ? 'signin' : 'register');
+});
+for (const input of document.querySelectorAll<HTMLInputElement>('#email, #password')) {
+  input.addEventListener('keydown', (event: KeyboardEvent) => {
+    if (event.key === 'Enter') document.querySelector<HTMLButtonElement>('#enter')?.click();
+  });
+}
 avatarPicker?.addEventListener('keydown', (event: KeyboardEvent) => {
   if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
   const choices = [...avatarPicker.querySelectorAll<HTMLButtonElement>('.avatar-choice')];
@@ -370,18 +393,19 @@ function enterClassroom(name: string): void {
 }
 
 enter?.addEventListener('click', () => {
-  const input = document.querySelector<HTMLInputElement>('#username');
+  const input = document.querySelector<HTMLInputElement>('#email');
   const password = document.querySelector<HTMLInputElement>('#password');
   if (!input?.reportValidity() || !password?.reportValidity()) return;
   clearLoginError();
   enter.disabled = true;
   const originalLabel = enter.textContent;
-  enter.textContent = 'Signing in…';
+  enter.textContent = accountMode === 'register' ? 'Creating account…' : 'Signing in…';
   void (async () => {
     try {
-      await apiLogin(input.value.trim(), password.value);
-      const me = await getMe(); // the HUD shows the server's number, not a local guess
-      await updateAvatar(state.avatarId);
+      const me = accountMode === 'register'
+        ? await registerAccount(input.value.trim(), password.value, state.displayName, state.avatarId)
+        : await apiLogin(input.value.trim(), password.value);
+      if (accountMode === 'signin') await updateProfile(state.displayName, state.avatarId);
       state.isGuest = false;
       setGuestSession(false);
       state.points = me.points;

@@ -1,5 +1,5 @@
 export type Role = 'student' | 'admin';
-export type User = { id: number; username: string; role: Role; points: number; avatarColor: string; avatarId: import('./game/avatar').AvatarId };
+export type User = { id: number; username: string; displayName: string; role: Role; points: number; avatarColor: string; avatarId: import('./game/avatar').AvatarId };
 export type Topic = { id: number; title: string; ownerId: number | null; isPublic: boolean };
 export type Lesson = { id: number; topicId: number; title: string; content: string; orderNo: number };
 export type Question = { id: number; topicId: number; text: string; options: string[]; explanation: string };

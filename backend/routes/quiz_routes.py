@@ -229,10 +229,11 @@ def leaderboard():
     Score = POINTS_PER_CORRECT for every different official question a student has answered correctly
     (the quiz_awards rows). Canteen spending does not lower it, and replays cannot raise it.
     Ties: equal scores share a rank (1, 2, 2, 4), listed by who reached the score first.
-    Only the username is shown. Admin accounts are left out.
+    Only the display name is shown. Email addresses and admin accounts are left out.
     """
     rows = get_db().execute(
-        'SELECT u.id, u.username, COUNT(*) AS answered, MAX(a.created_at) AS reached_at '
+        "SELECT u.id, COALESCE(NULLIF(u.display_name, ''), u.username) AS username, "
+        'COUNT(*) AS answered, MAX(a.created_at) AS reached_at '
         'FROM quiz_awards a JOIN users u ON u.id = a.user_id '
         "WHERE u.role = 'student' "
         'GROUP BY u.id ORDER BY answered DESC, reached_at ASC, u.id ASC').fetchall()

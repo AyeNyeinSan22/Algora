@@ -6,7 +6,9 @@ CREATE TABLE IF NOT EXISTS users (
   role TEXT NOT NULL DEFAULT 'student',
   points INTEGER NOT NULL DEFAULT 100,
   avatar_color TEXT NOT NULL DEFAULT '#3b6fd4',
-  avatar TEXT NOT NULL DEFAULT 'sky'
+  avatar TEXT NOT NULL DEFAULT 'sky',
+  email TEXT,
+  display_name TEXT NOT NULL DEFAULT ''
 );
 
 -- Bookshelf: learning topics shown to students, with optional ownership for private topics.

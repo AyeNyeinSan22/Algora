@@ -36,6 +36,11 @@ def init_db() -> None:
     user_columns = {row['name'] for row in db.execute('PRAGMA table_info(users)')}
     if 'avatar' not in user_columns:
         db.execute("ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT 'sky'")
+    if 'email' not in user_columns:
+        db.execute('ALTER TABLE users ADD COLUMN email TEXT')
+    if 'display_name' not in user_columns:
+        db.execute("ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''")
+    db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email COLLATE NOCASE) WHERE email IS NOT NULL')
     db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_topics_slug ON topics(slug) WHERE slug IS NOT NULL')
     db.commit()
 

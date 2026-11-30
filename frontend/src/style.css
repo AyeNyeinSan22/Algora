@@ -68,6 +68,8 @@ body { background:#101b2b; }
 .save-form > p:not(.splash-eyebrow) { margin-bottom:12px; }
 .save-form label { margin-top:6px; font:700 15px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .save-form input { width:100%; min-height:44px; border:2px solid #7e96a0; background:#fffdf4; padding:8px 12px; color:#273d4e; }
+.account-mode-toggle { width:100%; margin:0.15rem 0 0.75rem; color:#3375cb; font-weight:700; text-align:center; text-decoration:underline; text-underline-offset:3px; }
+.account-mode-toggle:focus-visible { outline:3px solid #3375cb; outline-offset:3px; }
 .save-form .pixel-button { margin-top:4px; }
 .save-form .pixel-button.secondary { margin-top:4px; }
 @keyframes algora-float { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-4px); } }
