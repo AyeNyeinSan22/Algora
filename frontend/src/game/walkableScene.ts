@@ -93,6 +93,6 @@ export class WalkableScene implements Scene {
   }else {ctx.fillStyle='#3375cb';ctx.fillRect(-SIZE.w/2,-SIZE.h,SIZE.w,SIZE.h);}
   ctx.restore();
  }
- private nearestSeat():SeatZone|null { let best:SeatZone|null=null,d=Infinity;const body={...this.player,...SIZE};for(const s of this.config.seats??[]){const gapX=Math.max(0,s.x-(body.x+body.w),body.x-(s.x+s.w)),gapY=Math.max(0,s.y-(body.y+body.h),body.y-(s.y+s.h)),n=Math.hypot(gapX,gapY);if((hit(body,s)||n<=28)&&n<d){best=s;d=n;}}return best; }
+ private nearestSeat():SeatZone|null { let best:SeatZone|null=null,d=Infinity;const body={...this.player,...SIZE};for(const s of this.config.seats??[]){const gapX=Math.max(0,s.x-(body.x+body.w),body.x-(s.x+s.w)),gapY=Math.max(0,s.y-(body.y+body.h),body.y-(s.y+s.h)),n=Math.hypot(gapX,gapY);if((hit(body,s)||n<=36)&&n<d){best=s;d=n;}}return best; }
  private nearest():InteractZone|null { let best:InteractZone|null=null,d=Infinity;for(const z of this.config.zones){const body={...this.player,...SIZE};const gapX=Math.max(0,z.x-(body.x+body.w),body.x-(z.x+z.w)),gapY=Math.max(0,z.y-(body.y+body.h),body.y-(z.y+z.h)),n=Math.hypot(gapX,gapY);if((hit(body,z)||n<=28)&&n<d){best=z;d=n;}}return best; }
 }

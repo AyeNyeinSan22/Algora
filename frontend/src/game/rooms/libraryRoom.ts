@@ -30,9 +30,9 @@ const tables: Rect[] = [
 ];
 
 const seatRects: SeatZone[] = [
-  { id: 'seat-1', x: 220, y: 312, w: 48, h: 28, seatX: 214, seatY: 232, facing: 'up' },
-  { id: 'seat-3', x: 456, y: 312, w: 48, h: 28, seatX: 450, seatY: 232, facing: 'up' },
-  { id: 'seat-5', x: 692, y: 312, w: 48, h: 28, seatX: 686, seatY: 232, facing: 'up' },
+  { id: 'seat-1', x: 204, y: 296, w: 80, h: 44, seatX: 214, seatY: 232, facing: 'up' },
+  { id: 'seat-3', x: 440, y: 296, w: 80, h: 44, seatX: 450, seatY: 232, facing: 'up' },
+  { id: 'seat-5', x: 676, y: 296, w: 80, h: 44, seatX: 686, seatY: 232, facing: 'up' },
 ];
 
 export const libraryRoom: RoomConfig = {
