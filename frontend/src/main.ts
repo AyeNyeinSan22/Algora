@@ -267,6 +267,11 @@ app.innerHTML = `
           </aside>
           <aside id="canteen-panel" class="hidden rounded-[22px] border border-[#dfe6ee] bg-white p-5 sm:p-6">
             <p id="shop-status" class="rounded-[10px] bg-[#fff7d7] px-3 py-2 text-[11px] font-bold tracking-wide text-[#826018]">A SMALL BREAK, WELL EARNED</p>
+            <div class="mt-4 rounded-[16px] border border-[#f0dfb7] bg-[#fffaf0] p-4">
+              <div class="flex items-center justify-between gap-2"><strong id="canteen-queue-count" class="text-sm text-[#5d4b2a]" aria-live="polite">Queue: 4 waiting</strong><span aria-hidden="true">🥪</span></div>
+              <p class="mt-1 text-xs font-semibold tracking-wide text-[#9a7a3f]">FIFO: first in, first out</p>
+              <p id="canteen-queue-hint" class="mt-2 text-xs leading-5 text-[#61738b]">Walk to the end of the line and press E to join. Escape leaves the queue.</p>
+            </div>
             <h2 id="shop-title" class="mt-4 text-2xl font-bold">Find your next treat.</h2>
             <p id="shop-instructions" class="mt-2 text-sm leading-6 text-[#61738b]">Prices come from the server. Buy only what you can afford.</p>
             <div id="shop-items" class="mt-5 space-y-3"></div>
@@ -472,7 +477,7 @@ const syncScene = (): void => {
   document.querySelector<HTMLElement>('#nav-step')!.classList.toggle('text-[#3375cb]', !canteen);
   document.querySelector<HTMLElement>('#section-eyebrow')!.textContent = canteen ? 'THE CAMPUS CANTEEN' : 'YOUR LEARNING SPACE';
   document.querySelector<HTMLElement>('#scene-title')!.textContent = canteen ? 'A little market. A well-earned break.' : library ? 'Find a topic and take a seat.' : `Welcome, ${state.displayName}.`;
-  document.querySelector<HTMLElement>('#scene-subtitle')!.textContent = canteen ? 'Walk to a shop, press E and exchange your quiz points for a treat.' : library ? 'Explore the shelves and study at a table.' : 'Algora Data Structures Classroom';
+  document.querySelector<HTMLElement>('#scene-subtitle')!.textContent = canteen ? 'Join the line, wait your turn, then pick up a treat.' : library ? 'Explore the shelves and study at a table.' : 'Algora Data Structures Classroom';
   document.querySelector<HTMLElement>('#home-panel')!.classList.toggle('hidden', canteen);
   document.querySelector<HTMLElement>('#canteen-panel')!.classList.toggle('hidden', !canteen);
   document.querySelector<HTMLElement>('#back-to-classroom')!.classList.toggle('hidden', !canteen);
@@ -582,6 +587,7 @@ async function buyItemById(item: Item): Promise<void> {
     const result = await buyItem(item.id);
     state.points = result.totalPoints; // the server's new balance is the only source of truth
     updateHud(state.points);
+    window.dispatchEvent(new CustomEvent('snack-purchased', { detail: item.name }));
     playSuccess();
     shopMessage(result.message);
   } catch (err) {
@@ -619,4 +625,16 @@ window.addEventListener('shop-selected', (event: Event) => {
     ? `${selectedShop.item} · pay at the shelf below.`
     : 'Prices come from the server. Buy only what you can afford.';
   if (selectedShop) openShopPanel();
+});
+
+window.addEventListener('canteen-queue-update', (event: Event) => {
+  const detail = (event as CustomEvent<{ waiting: number; playerQueued: boolean; playerAtCounter: boolean }>).detail;
+  const count = document.querySelector<HTMLElement>('#canteen-queue-count');
+  const hint = document.querySelector<HTMLElement>('#canteen-queue-hint');
+  if (count) count.textContent = `Queue: ${detail.waiting} waiting`;
+  if (hint) hint.textContent = detail.playerAtCounter
+    ? 'Your turn! Choose a treat below. Escape closes the counter.'
+    : detail.playerQueued
+      ? 'You’re in line. The line moves forward as each person is served. Escape leaves the queue.'
+      : 'Walk to the end of the line and press E to join. Escape leaves the queue.';
 });
