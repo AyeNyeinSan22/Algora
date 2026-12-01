@@ -2,7 +2,7 @@
 // It uses the existing question and submit APIs only: explanations are fetched by grading one
 // answer at a time, which lets us show feedback immediately without changing the backend.
 import {
-  ApiError, createMyQuestion, createMyQuiz, deleteMyQuestion, deleteMyQuiz, getMixedQuestions,
+  ApiError, createMyQuestion, createMyQuiz, deleteMyQuestion, deleteMyQuiz, getMixedQuestions, joinQuizByCode, shareMyQuiz, unshareMyQuiz,
   getMyQuizQuestions, getMyQuizzes, getQuestions, getTopics, renameMyQuiz, request, submitQuiz,
   updateMyQuestion,
 } from '../api';
@@ -15,7 +15,7 @@ export type QuizOptions = {
   onPointsChange?: (totalPoints: number) => void;
 };
 
-type Source = { kind: 'topic'; topic: Topic } | { kind: 'mixed' };
+type Source = { kind: 'topic'; topic: Topic } | { kind: 'mixed' } | { kind: 'invited'; joinCode: string; title: string };
 type StyleName = 'flashcards' | 'desk' | 'chalkboard';
 type Graded = {
   correct: boolean;
@@ -95,6 +95,7 @@ export function startQuiz(options: QuizOptions = {}): void {
   let ticker: number | undefined;
   let root: HTMLElement | null = null;
   let totalPoints = 0;
+  let pendingQuestionTemplate: MyQuestionDraft | null = null;
 
   const oldHash = window.location.hash;
   if (window.location.hash !== '#quiz') {
@@ -252,6 +253,25 @@ export function startQuiz(options: QuizOptions = {}): void {
         topicGrid.append(card);
       });
 
+      const joinCodeInput = h('input', 'quiz-field quiz-join-code');
+      joinCodeInput.maxLength = 6;
+      joinCodeInput.placeholder = 'Enter 6-character code';
+      joinCodeInput.setAttribute('aria-label', 'Quiz join code');
+      joinCodeInput.autocomplete = 'off';
+      const joinError = h('p', 'quiz-form-error');
+      const joinButton = button('Join quiz', 'quiz-secondary-button', async () => {
+        const code = joinCodeInput.value.trim().toUpperCase();
+        if (!/^[A-Z0-9]{6}$/.test(code)) { joinError.textContent = 'Enter a 6-character code.'; return; }
+        joinButton.disabled = true;
+        try {
+          const joined = await joinQuizByCode(code);
+          source = { kind: 'invited', joinCode: code, title: joined.quiz.title };
+          questions = joined.questions;
+          if (!questions.length) { joinError.textContent = 'This shared quiz has no questions yet.'; joinButton.disabled = false; return; }
+          answers = questions.map(() => null); graded = new Map(); index = 0; selected = null; startClock(); showQuestion();
+        } catch (err) { joinError.textContent = messageOf(err); joinButton.disabled = false; }
+      });
+
       const savedHeading = h('div', 'quiz-saved-heading',
         h('div', '', h('p', 'quiz-kicker', 'YOUR STUDY SETS'), h('h3', '', 'Saved quizzes')),
         isGuestSession()
@@ -309,6 +329,7 @@ export function startQuiz(options: QuizOptions = {}): void {
               h('div', '', h('p', 'quiz-kicker', 'PICK A TOPIC'), h('h2', '', 'What will you practice?')),
               stylePicker()),
             topicGrid,
+            h('section', 'quiz-join-panel', h('div', '', h('p', 'quiz-kicker', 'PLAY TOGETHER'), h('strong', '', 'Join with a code')), h('div', 'quiz-join-controls', joinCodeInput, joinButton), joinError),
             savedHeading,
             savedList,
             h('div', 'quiz-topic-footer',
@@ -337,6 +358,10 @@ export function startQuiz(options: QuizOptions = {}): void {
         create.disabled = true;
         try {
           const quiz = await createMyQuiz(title);
+          if (pendingQuestionTemplate) {
+            await createMyQuestion(quiz.id, pendingQuestionTemplate);
+            pendingQuestionTemplate = null;
+          }
           void showMyQuizPage(quiz.id);
         } catch (err) {
           error.textContent = messageOf(err);
@@ -352,6 +377,21 @@ export function startQuiz(options: QuizOptions = {}): void {
             h('p', 'quiz-kicker', 'YOUR CLASS, YOUR QUESTIONS'),
             h('h2', '', 'Start a new study set'),
             h('p', 'quiz-maker-description', 'Name your quiz, then add questions, answer choices, and explanations. Your set is private and will be saved in your topic list.'),
+            h('div', 'quiz-template-grid', ...[
+              { icon: '☷', name: 'Multiple choice', desc: 'A question with a few possible answers.', draft: { text: 'Which statement is true?', options: ['Choice A', 'Choice B', 'Choice C', 'Choice D'], answerIndex: 0, explanation: 'Explain why the selected answer is correct.' } },
+              { icon: '✓', name: 'True or false', desc: 'A quick check with two clear choices.', draft: { text: 'This statement is true.', options: ['True', 'False'], answerIndex: 0, explanation: 'Explain why this statement is true or false.' } },
+              { icon: '⌘', name: 'Predict the output', desc: 'Ask what a short code snippet prints.', draft: { text: 'What does this code print?\n\nvalues = [3, 6, 9]\nprint(values[1])', options: ['3', '6', '9'], answerIndex: 1, explanation: 'Python lists use zero-based indexing.' } },
+              { icon: '＿', name: 'Fill in the blank', desc: 'Turn a key term into a recall question.', draft: { text: 'Complete the sentence: A ______ stores items in order.', options: ['list', 'loop', 'function'], answerIndex: 0, explanation: 'A list stores an ordered collection of items.' } },
+            ].map((template) => {
+              const card = h('button', 'quiz-template-card', h('span', 'quiz-template-icon', template.icon), h('strong', '', template.name), h('span', '', template.desc), h('em', '', 'Use template'));
+              card.type = 'button';
+              card.addEventListener('click', () => {
+                pendingQuestionTemplate = template.draft;
+                root?.querySelectorAll('.quiz-template-card').forEach((node) => node.classList.remove('is-selected'));
+                card.classList.add('is-selected');
+              });
+              return card;
+            })),
             h('label', 'quiz-field-label', 'Quiz title'),
             titleInput,
             error,
@@ -384,6 +424,29 @@ export function startQuiz(options: QuizOptions = {}): void {
       });
 
       const questionList = h('div', 'quiz-maker-question-list');
+      const shareStatus = h('p', 'quiz-form-error');
+      const shareButton = button('Create join code', 'quiz-secondary-button', async () => {
+        shareButton.disabled = true;
+        try {
+          const shared = await shareMyQuiz(quizId);
+          shareButton.disabled = true;
+          shareStatus.textContent = `Share code: ${shared.joinCode}`;
+          shareStatus.classList.add('is-success');
+          const copy = button('Copy code', 'quiz-small-button', async () => {
+            await navigator.clipboard.writeText(shared.joinCode);
+            copy.textContent = 'Copied!';
+            copy.classList.add('quiz-copy-success');
+          });
+          const stop = button('Stop sharing', 'quiz-small-button quiz-small-danger', async () => {
+            await unshareMyQuiz(quizId);
+            shareStatus.textContent = 'Sharing turned off.';
+            shareStatus.classList.remove('is-success');
+            shareButton.disabled = false;
+            copy.remove(); stop.remove();
+          });
+          shareStatus.after(copy, stop);
+        } catch (err) { shareStatus.textContent = messageOf(err); shareButton.disabled = false; }
+      });
       if (questions.length === 0) {
         questionList.append(h('p', 'quiz-saved-empty', 'No questions yet. Add the first one to make this playable.'));
       }
@@ -419,6 +482,8 @@ export function startQuiz(options: QuizOptions = {}): void {
               h('span', 'quiz-maker-count', `${questions.length}/50 questions`)),
             h('div', 'quiz-rename-row', titleInput, saveTitle),
             titleError,
+            h('div', 'quiz-share-row', h('div', '', h('strong', '', 'Invite classmates'), h('p', '', 'Anyone with the code can practice. Invited play earns no points.')), shareButton),
+            shareStatus,
             h('div', 'quiz-maker-section-heading',
               h('h3', '', 'Your questions'),
               button('+ Add question', 'quiz-primary-button', () => { showMyQuestionForm(quizId); })),
@@ -542,11 +607,11 @@ export function startQuiz(options: QuizOptions = {}): void {
 
   async function begin(nextSource: Source): Promise<void> {
     source = nextSource;
-    render(header(nextSource.kind === 'mixed' ? 'Mixed review' : nextSource.topic.title), h('div', 'quiz-loading', h('span', 'quiz-loader'), h('p', '', 'Shuffling your question cards…')));
+    render(header(nextSource.kind === 'mixed' ? 'Mixed review' : nextSource.kind === 'invited' ? nextSource.title : nextSource.topic.title), h('div', 'quiz-loading', h('span', 'quiz-loader'), h('p', '', 'Shuffling your question cards…')));
     try {
       questions = nextSource.kind === 'mixed'
         ? await getMixedQuestions()
-        : await getQuestions(nextSource.topic.id);
+        : nextSource.kind === 'invited' ? [] : await getQuestions(nextSource.topic.id);
       if (!root?.isConnected) return;
       if (questions.length === 0) {
         render(header('No questions yet'),
@@ -697,7 +762,7 @@ export function startQuiz(options: QuizOptions = {}): void {
     if (selected === null || !source) return;
     const selectedIndex = selected;
     const body: SubmitRequest = {
-      ...(source.kind === 'mixed' ? { mixed: true } : { topicId: source.topic.id }),
+      ...(source.kind === 'mixed' ? { mixed: true } : source.kind === 'invited' ? { joinCode: source.joinCode } : { topicId: source.topic.id }),
       answers: [{ questionId: question.id, answerIndex: selectedIndex }],
     };
     try {

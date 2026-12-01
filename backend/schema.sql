@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 -- Bookshelf: learning topics shown to students, with optional ownership for private topics.
+-- join_code: optional 6-char A-Z0-9 invite code for sharing a student-made quiz (NULL = not shared).
 CREATE TABLE IF NOT EXISTS topics (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   title TEXT NOT NULL,
@@ -21,7 +22,8 @@ CREATE TABLE IF NOT EXISTS topics (
   description TEXT NOT NULL DEFAULT '',
   order_no INTEGER NOT NULL DEFAULT 0,
   useful_methods TEXT NOT NULL DEFAULT '[]',
-  methods_setup_code TEXT NOT NULL DEFAULT ''
+  methods_setup_code TEXT NOT NULL DEFAULT '',
+  join_code TEXT NULL
 );
 
 -- Bookshelf: lesson content belonging to a topic, displayed in order_no order.

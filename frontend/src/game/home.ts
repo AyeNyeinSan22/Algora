@@ -75,6 +75,7 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
   let playerAtCounter = false;
   let seatedAt: CanteenSeat | null = null;
   let heldSnack = '';
+  let snackEatingElapsed = 0;
   let queueShop = canteenShops.find((shop) => shop.id === 'sandwich') ?? canteenShops[0];
   let menuItems: ShopMenuItem[] = [];
   window.addEventListener('canteen-menu-updated', (event: Event) => {
@@ -142,10 +143,26 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
     });
     announceQueue();
   };
-  window.addEventListener('snack-purchased', (event: Event) => { heldSnack = (event as CustomEvent<string>).detail || 'Treat'; });
+  window.addEventListener('snack-purchased', (event: Event) => {
+    heldSnack = (event as CustomEvent<string>).detail || 'Treat';
+    // Completing a purchase ends the counter interaction so movement works immediately.
+    playerAtCounter = false;
+    selectedShop = null;
+    window.dispatchEvent(new CustomEvent('shop-selected', { detail: null }));
+    announceQueue();
+  });
   const draw = (time: number): void => {
     const delta = previous === 0 ? 0 : Math.min((time - previous) / 1000, 0.05);
     previous = time;
+    if (!seatedAt || !heldSnack || reduceMotion) {
+      snackEatingElapsed = 0;
+    } else {
+      snackEatingElapsed += delta;
+      if (snackEatingElapsed >= 3.3) {
+        heldSnack = '';
+        snackEatingElapsed = 0;
+      }
+    }
     if (state.scene !== lastScene) {
       const start = state.scene === 'canteen' ? { x: canteenPlayerStart.x + 86, y: canteenPlayerStart.y } : playerStart;
       player.x = start.x;
@@ -160,7 +177,7 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
       else { playerQueued = false; playerAtCounter = false; seatedAt = null; announceQueue(); }
     }
     if ((state.scene === 'library' && library) || state.scene === 'home') { const scene = state.scene === 'library' ? library : homeScene; if(scene){context.clearRect(0,0,CANVAS_WIDTH,CANVAS_HEIGHT);scene.update(delta);scene.draw(context);} requestAnimationFrame(draw); return; }
-    if (!state.modalOpen && !selectedShop && !playerQueued && !playerAtCounter && !seatedAt) {
+    if (!state.modalOpen && !selectedShop && !playerQueued && !playerAtCounter && (!seatedAt || heldSnack)) {
       const direction = getMovement();
       canteenMoving = direction.x !== 0 || direction.y !== 0;
       if (canteenMoving) {
@@ -188,7 +205,7 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
     if (state.scene === 'canteen') {
       updateCanteenQueue(delta, player);
       const queueViews = canteenShops.map((shop) => ({ shop, customers: getLine(shop).customers }));
-      drawCanteen(context, player, state, queueViews, departingBots, playerAtCounter, seatedAt, heldSnack, queueShop, menuItems, time);
+      drawCanteen(context, player, state, queueViews, departingBots, playerAtCounter, seatedAt, heldSnack, snackEatingElapsed, queueShop, menuItems, time);
       activeZone = null;
       activeCanteenZone = playerQueued || playerAtCounter ? null : findZone(player, canteenRoom.zones, canteenPlayerSize);
       const zoneId = activeCanteenZone?.id;
@@ -210,7 +227,7 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
       if (!playerQueued && !playerAtCounter && !seatedAt) {
         const seat = canteenSeats.find((candidate) => nearRect(player, canteenPlayerSize, candidate.area));
         if (seat && (!activeCanteenZone || !activeShop)) {
-          activeCanteenZone = { id: seat.id, label: `Sit at ${seat.id.startsWith('left') ? 'left' : 'right'} table`, x: seat.area.x, y: seat.area.y, w: seat.area.w, h: seat.area.h, onInteract: () => { seatedAt = seat; player.x = seat.x; player.y = seat.y; canteenFacing = seat.facing; canteenMoving = false; } };
+          activeCanteenZone = { id: seat.id, label: `Sit at ${seat.id.startsWith('left') ? 'left' : 'right'} table`, x: seat.area.x, y: seat.area.y, w: seat.area.w, h: seat.area.h, onInteract: () => { seatedAt = seat; snackEatingElapsed = 0; player.x = seat.x; player.y = seat.y; canteenFacing = seat.facing; canteenMoving = false; } };
         }
       }
       drawShopHighlight(context, activeShop);
@@ -246,7 +263,7 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
         library?.interact();
       } else if (state.scene === 'canteen') {
         if (playerQueued || playerAtCounter || selectedShop) return;
-        if (seatedAt) { seatedAt = null; return; }
+        if (seatedAt) { seatedAt = null; snackEatingElapsed = 0; return; }
         if (!activeShop) activeCanteenZone?.onInteract();
       }
     },
@@ -262,7 +279,7 @@ export function initHome(canvas: HTMLCanvasElement, state: GameState, badge: HTM
         announceQueue();
       } else if (state.scene === 'canteen' && (playerAtCounter || seatedAt)) {
         if (playerAtCounter) { playerAtCounter = false; selectedShop = null; window.dispatchEvent(new CustomEvent('shop-selected', { detail: null })); }
-        if (seatedAt) seatedAt = null;
+        if (seatedAt) { seatedAt = null; snackEatingElapsed = 0; }
         canteenFacing = 'down';
       }
       else if (selectedShop) {
@@ -392,7 +409,7 @@ function drawScene(context: CanvasRenderingContext2D, player: { x: number; y: nu
   drawZoneLabels(context);
 }
 
-function drawCanteen(context: CanvasRenderingContext2D, player: { x: number; y: number }, state: GameState, lines: QueueView[], departing: DepartingBot[], playerAtCounter: boolean, seatedAt: CanteenSeat | null, heldSnack: string, queueShop: CanteenShop, menuItems: ShopMenuItem[], animationTime: number): void {
+function drawCanteen(context: CanvasRenderingContext2D, player: { x: number; y: number }, state: GameState, lines: QueueView[], departing: DepartingBot[], playerAtCounter: boolean, seatedAt: CanteenSeat | null, heldSnack: string, snackEatingElapsed: number, queueShop: CanteenShop, menuItems: ShopMenuItem[], animationTime: number): void {
   drawImage(context, 'canteen-room.svg', canteenArt.room);
   canteenShops.forEach((shop) => drawImage(context, `${shop.id === 'juice' ? 'juice' : shop.id === 'sandwich' ? 'sandwich' : 'cookie'}-shop.svg`, shop));
   canteenShops.forEach((shop) => drawCounterActivity(context, shop, animationTime));
@@ -421,7 +438,7 @@ function drawCanteen(context: CanvasRenderingContext2D, player: { x: number; y: 
     drawAvatar(context, customer.avatarId, 'right', slotX - 19, 288, 38, 48, { moving: !reduceMotion, time });
     context.restore();
   });
-  drawCanteenPlayer(context, player, state, Boolean(seatedAt), heldSnack);
+  drawCanteenPlayer(context, player, state, Boolean(seatedAt), heldSnack, snackEatingElapsed);
   for (const shop of canteenShops) {
     drawCanteenLabel(context, shop.name, serverPriceLabel(shop, menuItems), shop.x + shop.w / 2);
   }
@@ -515,16 +532,48 @@ function drawCounterActivity(context: CanvasRenderingContext2D, shop: CanteenSho
   context.restore();
 }
 
-function drawCanteenPlayer(context: CanvasRenderingContext2D, player: { x: number; y: number }, state: GameState, seated: boolean, heldSnack: string): void {
+function drawCanteenPlayer(context: CanvasRenderingContext2D, player: { x: number; y: number }, state: GameState, seated: boolean, heldSnack: string, snackEatingElapsed: number): void {
   const facing = canteenFacing === 'left' ? 'left' : canteenFacing === 'right' ? 'right' : canteenFacing === 'up' ? 'up' : 'down';
-  drawAvatar(context, state.avatarId, facing, player.x, player.y, canteenPlayerSize.w, canteenPlayerSize.h, { moving: canteenMoving && !reduceMotion, time: canteenWalkTime, seated });
+  const eating = seated && Boolean(heldSnack) && snackEatingElapsed > 0;
+  const chewBob = eating ? Math.sin(snackEatingElapsed * Math.PI * 6) * 1.5 : 0;
+  drawAvatar(context, state.avatarId, facing, player.x, player.y + chewBob, canteenPlayerSize.w, canteenPlayerSize.h, { moving: canteenMoving && !reduceMotion, time: canteenWalkTime, seated });
   if (heldSnack) {
     context.save();
     context.font = '20px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
     context.textAlign = 'center';
     context.textBaseline = 'middle';
-    const glyph = /cookie|biscuit/i.test(heldSnack) ? '🍪' : /juice|drink/i.test(heldSnack) ? '🧃' : /sandwich/i.test(heldSnack) ? '🥪' : '🍪';
-    context.fillText(glyph, player.x + (facing === 'left' ? 10 : canteenPlayerSize.w - 8), player.y + 38);
+    const snackAsset = /juice|drink/i.test(heldSnack)
+      ? 'juice.svg'
+      : /sandwich|lunch|meal/i.test(heldSnack)
+        ? 'sandwich.svg'
+        : /cookie|biscuit|snack|cake/i.test(heldSnack)
+          ? 'cookies.svg'
+          : null;
+    const snackImage = snackAsset ? images.get(snackAsset) : undefined;
+    const handX = player.x + (facing === 'left' ? 6 : canteenPlayerSize.w - 29);
+    const handY = player.y + 42;
+    const bitePhase = (snackEatingElapsed % 1.1) / 1.1;
+    const biteProgress = eating ? Math.max(0, 1 - Math.abs(bitePhase - 0.57) / 0.2) : 0;
+    const mouthX = player.x + (facing === 'left' ? 10 : canteenPlayerSize.w - 10);
+    const mouthY = player.y + 16;
+    const snackX = handX + (mouthX - handX) * biteProgress;
+    const snackY = handY + (mouthY - handY) * biteProgress;
+    // A small paper sleeve/napkin makes the snack read as carried in a hand.
+    if (!eating || biteProgress < 0.8) {
+      context.fillStyle = '#fff4d8';
+      context.strokeStyle = '#9b7953';
+      context.lineWidth = 1.4;
+      context.beginPath();
+      context.roundRect(handX - 3, handY + 12, 27, 10, 3);
+      context.fill();
+      context.stroke();
+    }
+    if (snackImage?.complete && snackImage.naturalWidth > 0) {
+      context.drawImage(snackImage, snackX, snackY, 20, 24);
+    } else {
+      context.fillText(heldSnack, snackX + 10, snackY + 12);
+    }
+    if (eating && biteProgress > 0.8) drawSpeechBubble(context, 'Yum!', player.x + canteenPlayerSize.w / 2, player.y - 10);
     context.restore();
   }
   context.save();
