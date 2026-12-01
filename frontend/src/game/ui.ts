@@ -124,7 +124,8 @@ export function goToCanteen(): void {
 
 export function updateHud(points: number): void {
   const score = document.querySelector<HTMLElement>('[data-points]');
-  if (score) score.textContent = `Points: ${points}`;
+  const value = state?.isGuest ? 'Guest' : `Points: ${points}`;
+  if (score) score.textContent = value;
   const gameScore = document.querySelector<HTMLElement>('#game-points');
-  if (gameScore) gameScore.textContent = `Points: ${points}`;
+  if (gameScore) gameScore.textContent = value;
 }
