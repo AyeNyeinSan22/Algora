@@ -11,7 +11,7 @@ import { treesVisualizer } from './treesVisualizer';
 import { searchSortVisualizer } from './searchSortVisualizer';
 import { playground } from './playground';
 import { PLAYGROUND_STARTERS } from '../data/playgroundStarters';
-import { getPlaygroundDraft, setPlaygroundDraft } from '../data/playgroundStore';
+import { clearAllPlaygroundDrafts, getPlaygroundDraft, setPlaygroundDraft } from '../data/playgroundStore';
 import { cancelPython } from '../runner/pyRunner';
 import { closeModal, showModal } from '../game/ui';
 import { isGuestSession } from '../session';
@@ -70,6 +70,8 @@ function onModalClose(): void {
 function activateTopic(slug: string): void {
   if (activeTopicSlug && activeTopicSlug !== slug) {
     cancelPython();
+    // Another topic opens: the previous topic's in-memory draft is gone.
+    clearAllPlaygroundDrafts();
   }
   activeTopicSlug = slug;
 }
@@ -77,6 +79,8 @@ function activateTopic(slug: string): void {
 function endPlaygroundSession(): void {
   activeTopicSlug = null;
   cancelPython();
+  // Topic or library closed: drafts live in memory only, so drop them here.
+  clearAllPlaygroundDrafts();
 }
 
 export function closeLibraryPlayground(): void { endPlaygroundSession(); }
