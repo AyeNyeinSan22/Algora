@@ -1,0 +1,3393 @@
+{
+  "note": "Reviewed final beginner lessons: what, why, where, when, and when not, with runnable Python examples. Examples were executed and expected outputs match; algorithm and Python behavior claims were checked against linked references. Dynamic-array examples use a doubling model to explain amortized cost; exact Python list growth is implementation-specific. Reference locations are pointers, not quotations, and textbook chapter numbers may differ by edition.",
+  "topics": [
+    {
+      "slug": "arrays",
+      "title": "Arrays",
+      "description": "Reach any item instantly by its position.",
+      "order": 1,
+      "useful_methods": [
+        {
+          "name": "append",
+          "signature": "list.append(x)",
+          "what_it_does": "Adds one item to the end of the list.",
+          "example_code": "nums = [10, 20]\nnums.append(30)\nprint(nums)\n",
+          "why_this_output": "30 was placed after the last item, so the list grew by one.",
+          "cost": "O(1) on average",
+          "tip": "To add several items at once, use extend().",
+          "expected_output": "[10, 20, 30]\n"
+        },
+        {
+          "name": "extend",
+          "signature": "list.extend(items)",
+          "what_it_does": "Adds every item of another list to the end.",
+          "example_code": "a = [1, 2]\na.extend([3, 4])\nb = [1, 2]\nb.append([3, 4])\nprint(a)\nprint(b)\n",
+          "why_this_output": "extend adds 3 and 4 as separate items. append adds the whole list [3, 4] as one single item, which creates a list inside a list.",
+          "cost": "O(k) for k new items",
+          "tip": "Choose extend when you want to merge lists.",
+          "expected_output": "[1, 2, 3, 4]\n[1, 2, [3, 4]]\n"
+        },
+        {
+          "name": "insert",
+          "signature": "list.insert(i, x)",
+          "what_it_does": "Puts x at position i and shifts the later items to the right.",
+          "example_code": "nums = [10, 20, 30]\nnums.insert(1, 15)\nprint(nums)\n",
+          "why_this_output": "15 went to index 1, and 20 and 30 each moved one place right.",
+          "cost": "O(n)",
+          "tip": "Avoid insert(0, x) in big loops. Use collections.deque and appendleft instead.",
+          "expected_output": "[10, 15, 20, 30]\n"
+        },
+        {
+          "name": "pop",
+          "signature": "list.pop() or list.pop(i)",
+          "what_it_does": "Removes an item and gives it back. With no argument it takes the last item.",
+          "example_code": "nums = [10, 20, 30]\nprint(nums.pop())\nprint(nums.pop(0))\nprint(nums)\n",
+          "why_this_output": "pop() removed and returned 30 from the end. pop(0) removed and returned 10 from the front. Only 20 is left.",
+          "cost": "O(1) at the end, O(n) at other positions",
+          "tip": "pop() on an empty list raises IndexError.",
+          "expected_output": "30\n10\n[20]\n"
+        },
+        {
+          "name": "remove",
+          "signature": "list.remove(x)",
+          "what_it_does": "Deletes the first item equal to x.",
+          "example_code": "names = [\"ana\", \"ben\", \"ana\"]\nnames.remove(\"ana\")\nprint(names)\n",
+          "why_this_output": "Only the first 'ana' was removed. The second 'ana' is still there.",
+          "cost": "O(n)",
+          "tip": "If x is not in the list, Python raises ValueError.",
+          "expected_output": "['ben', 'ana']\n"
+        },
+        {
+          "name": "index",
+          "signature": "list.index(x)",
+          "what_it_does": "Returns the position of the first item equal to x.",
+          "example_code": "letters = [\"a\", \"b\", \"c\", \"b\"]\nprint(letters.index(\"b\"))\nprint(letters.index(\"b\", 2))\n",
+          "why_this_output": "The first 'b' is at index 1. Starting the search at index 2 skips it and finds the next 'b' at index 3.",
+          "cost": "O(n)",
+          "tip": "Raises ValueError when x is missing, so check with 'in' first.",
+          "expected_output": "1\n3\n"
+        },
+        {
+          "name": "count",
+          "signature": "list.count(x)",
+          "what_it_does": "Counts how many items equal x.",
+          "example_code": "letters = [\"a\", \"b\", \"c\", \"b\"]\nprint(letters.count(\"b\"))\nprint(letters.count(\"z\"))\n",
+          "why_this_output": "'b' appears twice, and 'z' does not appear, so the count is 0.",
+          "cost": "O(n)",
+          "tip": "count never raises an error, even when the value is missing.",
+          "expected_output": "2\n0\n"
+        },
+        {
+          "name": "sort and sorted",
+          "signature": "list.sort() and sorted(list)",
+          "what_it_does": "sort() puts the list itself in order. sorted() returns a new ordered list and leaves the original alone.",
+          "example_code": "nums = [3, 1, 2]\nprint(sorted(nums))\nprint(nums)\nnums.sort(reverse=True)\nprint(nums)\n",
+          "why_this_output": "sorted(nums) gave a new list [1, 2, 3], but nums was unchanged. nums.sort(reverse=True) changed nums itself to largest first.",
+          "cost": "O(n log n)",
+          "tip": "list.sort() returns None, so never write nums = nums.sort().",
+          "expected_output": "[1, 2, 3]\n[3, 1, 2]\n[3, 2, 1]\n"
+        },
+        {
+          "name": "reverse",
+          "signature": "list.reverse() or list[::-1]",
+          "what_it_does": "reverse() flips the list in place. The slice [::-1] makes a reversed copy.",
+          "example_code": "nums = [1, 2, 3]\ncopy = nums[::-1]\nprint(copy)\nprint(nums)\nnums.reverse()\nprint(nums)\n",
+          "why_this_output": "The slice made a reversed copy and left nums as it was. reverse() then changed nums itself.",
+          "cost": "O(n)",
+          "tip": "Use reversed(nums) if you only need to loop backward.",
+          "expected_output": "[3, 2, 1]\n[1, 2, 3]\n[3, 2, 1]\n"
+        },
+        {
+          "name": "slicing",
+          "signature": "list[start:stop]",
+          "what_it_does": "Makes a new list from part of a list. start is included and stop is not.",
+          "example_code": "nums = [10, 20, 30, 40, 50]\nprint(nums[1:4])\nprint(nums[:2])\nprint(nums[-2:])\n",
+          "why_this_output": "[1:4] takes indexes 1, 2 and 3. [:2] takes the first two items. [-2:] takes the last two.",
+          "cost": "O(k) for k items copied",
+          "tip": "Slicing never raises IndexError, even when the range is too big.",
+          "expected_output": "[20, 30, 40]\n[10, 20]\n[40, 50]\n"
+        }
+      ]
+    },
+    {
+      "slug": "linked-lists",
+      "title": "Linked Lists",
+      "description": "Chains of nodes: cheap inserts, slow lookups.",
+      "order": 2,
+      "methods_setup_code": "class Node:\n    def __init__(self, value):\n        self.value = value\n        self.next = None\n\nclass LinkedList:\n    def __init__(self):\n        self.head = None\n        self.size = 0\n\n    def push_front(self, value):\n        node = Node(value)\n        node.next = self.head\n        self.head = node\n        self.size += 1\n\n    def append(self, value):\n        node = Node(value)\n        self.size += 1\n        if self.head is None:\n            self.head = node\n            return\n        cur = self.head\n        while cur.next is not None:\n            cur = cur.next\n        cur.next = node\n\n    def find(self, value):\n        cur = self.head\n        while cur is not None:\n            if cur.value == value:\n                return cur\n            cur = cur.next\n        return None\n\n    def insert_after(self, node, value):\n        new = Node(value)\n        new.next = node.next\n        node.next = new\n        self.size += 1\n\n    def delete(self, value):\n        prev, cur = None, self.head\n        while cur is not None:\n            if cur.value == value:\n                if prev is None:\n                    self.head = cur.next\n                else:\n                    prev.next = cur.next\n                self.size -= 1\n                return True\n            prev, cur = cur, cur.next\n        return False\n\n    def reverse(self):\n        prev, cur = None, self.head\n        while cur is not None:\n            nxt = cur.next\n            cur.next = prev\n            prev = cur\n            cur = nxt\n        self.head = prev\n\n    def to_list(self):\n        out, cur = [], self.head\n        while cur is not None:\n            out.append(cur.value)\n            cur = cur.next\n        return out\n\n    def __len__(self):\n        return self.size\n",
+      "useful_methods": [
+        {
+          "name": "push_front",
+          "signature": "ll.push_front(x)",
+          "what_it_does": "Adds a new node at the head of the list.",
+          "example_code": "ll = LinkedList()\nll.push_front(\"B\")\nll.push_front(\"A\")\nprint(ll.to_list())\n",
+          "why_this_output": "B was added first. A was then placed in front of it, so A is the new head.",
+          "cost": "O(1)",
+          "tip": "Fastest way to add to a linked list.",
+          "expected_output": "['A', 'B']\n"
+        },
+        {
+          "name": "append",
+          "signature": "ll.append(x)",
+          "what_it_does": "Adds a new node at the end of the list.",
+          "example_code": "ll = LinkedList()\nfor v in [1, 2, 3]:\n    ll.append(v)\nprint(ll.to_list())\n",
+          "why_this_output": "Each call walks to the last node and links the new node after it, so the values stay in the order they were added.",
+          "cost": "O(n) here, because we walk to the end",
+          "tip": "Keep a tail reference in the list to make append O(1).",
+          "expected_output": "[1, 2, 3]\n"
+        },
+        {
+          "name": "find",
+          "signature": "ll.find(x)",
+          "what_it_does": "Walks the list and returns the first node holding x, or None.",
+          "example_code": "ll = LinkedList()\nfor v in [1, 2, 3]:\n    ll.append(v)\nprint(ll.find(2).value)\nprint(ll.find(9))\n",
+          "why_this_output": "2 is in the list, so find returns that node and we print its value. 9 is not in the list, so find walks to the end and returns None.",
+          "cost": "O(n)",
+          "tip": "Check for None before using the result.",
+          "expected_output": "2\nNone\n"
+        },
+        {
+          "name": "insert_after",
+          "signature": "ll.insert_after(node, x)",
+          "what_it_does": "Inserts a new node right after a node you already hold.",
+          "example_code": "ll = LinkedList()\nll.append(\"A\")\nll.append(\"C\")\nnode = ll.find(\"A\")\nll.insert_after(node, \"B\")\nprint(ll.to_list())\n",
+          "why_this_output": "We found the node A, and B was linked in right after it, before C. Only two links changed.",
+          "cost": "O(1) once you hold the node",
+          "tip": "This is where a linked list beats an array.",
+          "expected_output": "['A', 'B', 'C']\n"
+        },
+        {
+          "name": "delete",
+          "signature": "ll.delete(x)",
+          "what_it_does": "Removes the first node holding x and returns True, or returns False if x is missing.",
+          "example_code": "ll = LinkedList()\nfor v in [\"A\", \"B\", \"C\"]:\n    ll.append(v)\nprint(ll.delete(\"B\"))\nprint(ll.to_list())\nprint(ll.delete(\"Z\"))\n",
+          "why_this_output": "B was found and unlinked, so delete returned True and the list is A and C. Z is not in the list, so delete returned False.",
+          "cost": "O(n) to find the node, then O(1) to unlink",
+          "tip": "Remember the special case of deleting the head.",
+          "expected_output": "True\n['A', 'C']\nFalse\n"
+        },
+        {
+          "name": "reverse",
+          "signature": "ll.reverse()",
+          "what_it_does": "Reverses the list by turning every link around.",
+          "example_code": "ll = LinkedList()\nfor v in [1, 2, 3]:\n    ll.append(v)\nll.reverse()\nprint(ll.to_list())\n",
+          "why_this_output": "Each node's next now points to the node before it, and head points to the old last node, so the list reads 3, 2, 1.",
+          "cost": "O(n)",
+          "tip": "No values move, only the links change.",
+          "expected_output": "[3, 2, 1]\n"
+        },
+        {
+          "name": "to_list",
+          "signature": "ll.to_list()",
+          "what_it_does": "Collects all values into a normal Python list so you can print them.",
+          "example_code": "ll = LinkedList()\nfor v in [\"x\", \"y\", \"z\"]:\n    ll.append(v)\nprint(ll.to_list())\n",
+          "why_this_output": "It starts at head and follows next until None, adding each value to a list.",
+          "cost": "O(n)",
+          "tip": "Handy for testing and printing.",
+          "expected_output": "['x', 'y', 'z']\n"
+        },
+        {
+          "name": "len",
+          "signature": "len(ll)",
+          "what_it_does": "Returns how many nodes the list has.",
+          "example_code": "ll = LinkedList()\nfor v in [1, 2, 3]:\n    ll.append(v)\nprint(len(ll))\nll.delete(2)\nprint(len(ll))\n",
+          "why_this_output": "The size counter is increased on every add and decreased on every delete, so len is instant. It went from 3 to 2.",
+          "cost": "O(1) because we store the size",
+          "tip": "Without a size counter, counting would be O(n).",
+          "expected_output": "3\n2\n"
+        }
+      ]
+    },
+    {
+      "slug": "stack",
+      "title": "Stack",
+      "description": "Last in, first out: undo, back, and brackets.",
+      "order": 3,
+      "useful_methods": [
+        {
+          "name": "push (append)",
+          "signature": "stack.append(x)",
+          "what_it_does": "Pushes x onto the top of the stack.",
+          "example_code": "stack = []\nstack.append(\"a\")\nstack.append(\"b\")\nprint(stack)\n",
+          "why_this_output": "The top of the stack is the end of the list, so b, the newest item, is last.",
+          "cost": "O(1) on average",
+          "tip": "Use append() and pop() at the same end; both are efficient stack operations.",
+          "expected_output": "['a', 'b']\n"
+        },
+        {
+          "name": "pop",
+          "signature": "stack.pop()",
+          "what_it_does": "Removes and returns the top item.",
+          "example_code": "stack = [\"a\", \"b\"]\nprint(stack.pop())\nprint(stack)\n",
+          "why_this_output": "pop() took the last item, b, and returned it. Only a is left.",
+          "cost": "O(1)",
+          "tip": "Always check that the stack is not empty first.",
+          "expected_output": "b\n['a']\n"
+        },
+        {
+          "name": "peek",
+          "signature": "stack[-1]",
+          "what_it_does": "Looks at the top item without removing it.",
+          "example_code": "stack = [\"a\", \"b\", \"c\"]\nprint(stack[-1])\nprint(stack)\n",
+          "why_this_output": "stack[-1] reads the last item, c. The list is unchanged, so nothing was removed.",
+          "cost": "O(1)",
+          "tip": "Peeking at an empty list raises IndexError.",
+          "expected_output": "c\n['a', 'b', 'c']\n"
+        },
+        {
+          "name": "is empty",
+          "signature": "not stack",
+          "what_it_does": "Tells you whether the stack has no items.",
+          "example_code": "s = []\nprint(not s)\ns.append(1)\nprint(not s)\n",
+          "why_this_output": "An empty list counts as False, so not s is True. After appending one item the list is no longer empty, so not s is False.",
+          "cost": "O(1)",
+          "tip": "Pythonic and clearer than len(s) == 0.",
+          "expected_output": "True\nFalse\n"
+        },
+        {
+          "name": "size",
+          "signature": "len(stack)",
+          "what_it_does": "Counts the items in the stack.",
+          "example_code": "s = [4, 5, 6]\nprint(len(s))\ns.pop()\nprint(len(s))\n",
+          "why_this_output": "The stack had 3 items. After one pop it has 2.",
+          "cost": "O(1)",
+          "tip": "len(stack) is constant time for a Python list.",
+          "expected_output": "3\n2\n"
+        },
+        {
+          "name": "clear",
+          "signature": "stack.clear()",
+          "what_it_does": "Removes every item.",
+          "example_code": "s = [1, 2, 3]\ns.clear()\nprint(s)\n",
+          "why_this_output": "All three items were removed, leaving an empty list.",
+          "cost": "O(n)",
+          "tip": "clear() empties this list in place, so other variables referring to it see the change too.",
+          "expected_output": "[]\n"
+        },
+        {
+          "name": "pop from empty",
+          "signature": "try ... except IndexError",
+          "what_it_does": "Shows what happens when you pop from an empty stack and how to handle it.",
+          "example_code": "s = []\ntry:\n    s.pop()\nexcept IndexError as e:\n    print(\"Error:\", e)\n",
+          "why_this_output": "There is nothing to pop, so Python raises IndexError. The except block caught it and printed the message.",
+          "cost": "O(1)",
+          "tip": "Use 'if s:' before popping to avoid the error.",
+          "expected_output": "Error: pop from empty list\n"
+        },
+        {
+          "name": "view top-first",
+          "signature": "list(reversed(stack))",
+          "what_it_does": "Shows the stack from the top down.",
+          "example_code": "stack = [\"a\", \"b\", \"c\"]\nprint(list(reversed(stack)))\n",
+          "why_this_output": "The top is the end of the list, so reversing the list lists c, b, a, which reads from the top down.",
+          "cost": "O(n)",
+          "tip": "The returned list is a copy; use reversed(stack) to iterate without making one.",
+          "expected_output": "['c', 'b', 'a']\n"
+        }
+      ]
+    },
+    {
+      "slug": "queue",
+      "title": "Queue",
+      "description": "First in, first out: fair, ordered waiting lines.",
+      "order": 4,
+      "useful_methods": [
+        {
+          "name": "append (enqueue)",
+          "signature": "deque.append(x)",
+          "what_it_does": "Adds x at the back of the queue.",
+          "example_code": "from collections import deque\nq = deque([\"Ana\"])\nq.append(\"Ben\")\nprint(q)\n",
+          "why_this_output": "Ben joined the back, so the order is Ana, then Ben.",
+          "cost": "O(1)",
+          "tip": "Pair append() with popleft() on a deque; avoid list.pop(0) for a busy queue.",
+          "expected_output": "deque(['Ana', 'Ben'])\n"
+        },
+        {
+          "name": "popleft (dequeue)",
+          "signature": "deque.popleft()",
+          "what_it_does": "Removes and returns the front item.",
+          "example_code": "from collections import deque\nq = deque([\"Ana\", \"Ben\"])\nprint(q.popleft())\nprint(q)\n",
+          "why_this_output": "Ana joined first, so she is served first. Only Ben remains.",
+          "cost": "O(1)",
+          "tip": "Use this instead of list.pop(0), which is O(n).",
+          "expected_output": "Ana\ndeque(['Ben'])\n"
+        },
+        {
+          "name": "appendleft",
+          "signature": "deque.appendleft(x)",
+          "what_it_does": "Adds x at the front, so it jumps the line.",
+          "example_code": "from collections import deque\nq = deque([\"Ben\"])\nq.appendleft(\"VIP\")\nprint(q)\n",
+          "why_this_output": "appendleft placed VIP before Ben. A deque lets you add at both ends.",
+          "cost": "O(1)",
+          "tip": "This puts an item ahead of everyone else, so it changes normal first-in, first-out order.",
+          "expected_output": "deque(['VIP', 'Ben'])\n"
+        },
+        {
+          "name": "pop",
+          "signature": "deque.pop()",
+          "what_it_does": "Removes and returns the item at the back.",
+          "example_code": "from collections import deque\nq = deque([\"Ana\", \"Ben\", \"Cho\"])\nprint(q.pop())\nprint(q)\n",
+          "why_this_output": "pop() works on the right end, so Cho, the last one in line, is removed.",
+          "cost": "O(1)",
+          "tip": "Using both pop and popleft makes the deque act like a stack and a queue.",
+          "expected_output": "Cho\ndeque(['Ana', 'Ben'])\n"
+        },
+        {
+          "name": "peek",
+          "signature": "deque[0] and deque[-1]",
+          "what_it_does": "Looks at the front or the back without removing it.",
+          "example_code": "from collections import deque\nq = deque([\"Ana\", \"Ben\", \"Cho\"])\nprint(q[0])\nprint(q[-1])\nprint(q)\n",
+          "why_this_output": "q[0] is the front (Ana) and q[-1] is the back (Cho). Nothing was removed.",
+          "cost": "O(1) at the ends",
+          "tip": "Check that the deque is nonempty before reading q[0] or q[-1].",
+          "expected_output": "Ana\nCho\ndeque(['Ana', 'Ben', 'Cho'])\n"
+        },
+        {
+          "name": "rotate",
+          "signature": "deque.rotate(n)",
+          "what_it_does": "Moves items around the circle. Positive n moves to the right, negative to the left.",
+          "example_code": "from collections import deque\nd = deque([1, 2, 3, 4])\nd.rotate(1)\nprint(d)\nd.rotate(-2)\nprint(d)\n",
+          "why_this_output": "rotate(1) moved the last item, 4, to the front. rotate(-2) then moved the first two items, 4 and 1, to the back.",
+          "cost": "O(k) for k steps",
+          "tip": "Great for round-robin turns.",
+          "expected_output": "deque([4, 1, 2, 3])\ndeque([2, 3, 4, 1])\n"
+        },
+        {
+          "name": "extend",
+          "signature": "deque.extend(items)",
+          "what_it_does": "Adds many items at the back, in order.",
+          "example_code": "from collections import deque\nq = deque([\"Ana\"])\nq.extend([\"Ben\", \"Cho\"])\nprint(q)\n",
+          "why_this_output": "Ben and Cho were added behind Ana in the order given.",
+          "cost": "O(k)",
+          "tip": "extend() keeps the iterable’s order when adding items at the back.",
+          "expected_output": "deque(['Ana', 'Ben', 'Cho'])\n"
+        },
+        {
+          "name": "maxlen",
+          "signature": "deque(maxlen=n)",
+          "what_it_does": "Creates a queue that keeps only the latest n items.",
+          "example_code": "from collections import deque\nd = deque(maxlen=2)\nfor x in [1, 2, 3]:\n    d.append(x)\nprint(d)\n",
+          "why_this_output": "The deque holds at most 2 items, so adding 3 pushed out the oldest item, 1.",
+          "cost": "O(1)",
+          "tip": "When full, appending discards items from the opposite end; use it for rolling history.",
+          "expected_output": "deque([2, 3], maxlen=2)\n"
+        },
+        {
+          "name": "heappush",
+          "signature": "heapq.heappush(heap, x)",
+          "what_it_does": "Adds x to a priority queue (a min-heap).",
+          "example_code": "import heapq\nh = []\nheapq.heappush(h, 5)\nheapq.heappush(h, 1)\nheapq.heappush(h, 3)\nprint(h[0])\nprint(h)\n",
+          "why_this_output": "h[0] is always the smallest item, 1. The full list [1, 5, 3] is not fully sorted. A heap only guarantees that the first item is the smallest.",
+          "cost": "O(log n)",
+          "tip": "Do not read the list as if it were sorted.",
+          "expected_output": "1\n[1, 5, 3]\n"
+        },
+        {
+          "name": "heappop",
+          "signature": "heapq.heappop(heap)",
+          "what_it_does": "Removes and returns the smallest item.",
+          "example_code": "import heapq\nh = [1, 5, 3]\nprint(heapq.heappop(h))\nprint(heapq.heappop(h))\n",
+          "why_this_output": "The first pop returned the smallest value, 1. The heap then reorganized itself, and the second pop returned the next smallest, 3.",
+          "cost": "O(log n)",
+          "tip": "heapq is a min-heap: the smallest item comes out first. Store priorities accordingly.",
+          "expected_output": "1\n3\n"
+        },
+        {
+          "name": "heapify",
+          "signature": "heapq.heapify(list)",
+          "what_it_does": "Turns an ordinary list into a heap in place.",
+          "example_code": "import heapq\ndata = [5, 3, 8, 1]\nheapq.heapify(data)\nprint(data[0])\nprint([heapq.heappop(data) for _ in range(4)])\n",
+          "why_this_output": "After heapify the smallest value, 1, is at the front. Popping four times returns the values from smallest to largest.",
+          "cost": "O(n)",
+          "tip": "Faster than pushing items one by one.",
+          "expected_output": "1\n[1, 3, 5, 8]\n"
+        },
+        {
+          "name": "nsmallest and nlargest",
+          "signature": "heapq.nsmallest(k, items)",
+          "what_it_does": "Returns the k smallest or the k largest items.",
+          "example_code": "import heapq\nnums = [5, 1, 8, 3, 9, 2]\nprint(heapq.nsmallest(2, nums))\nprint(heapq.nlargest(2, nums))\n",
+          "why_this_output": "The two smallest values are 1 and 2, and the two largest are 9 and 8, each in order from best to worst.",
+          "cost": "O(n log k)",
+          "tip": "These are useful when k is small; for large k, sorting once is often faster.",
+          "expected_output": "[1, 2]\n[9, 8]\n"
+        }
+      ]
+    },
+    {
+      "slug": "trees",
+      "title": "Trees",
+      "description": "Organize data in levels, from one root down to leaves.",
+      "order": 5,
+      "methods_setup_code": "from collections import deque\n\nclass Node:\n    def __init__(self, value):\n        self.value = value\n        self.left = None\n        self.right = None\n\nclass BST:\n    def __init__(self):\n        self.root = None\n\n    def insert(self, value):\n        self.root = self._insert(self.root, value)\n\n    def _insert(self, node, value):\n        if node is None:\n            return Node(value)\n        if value < node.value:\n            node.left = self._insert(node.left, value)\n        else:\n            node.right = self._insert(node.right, value)\n        return node\n\n    def contains(self, value):\n        node = self.root\n        while node is not None:\n            if value == node.value:\n                return True\n            node = node.left if value < node.value else node.right\n        return False\n\n    def minimum(self):\n        node = self.root\n        if node is None:\n            return None\n        while node.left is not None:\n            node = node.left\n        return node.value\n\n    def maximum(self):\n        node = self.root\n        if node is None:\n            return None\n        while node.right is not None:\n            node = node.right\n        return node.value\n\n    def inorder(self):\n        out = []\n        def walk(n):\n            if n:\n                walk(n.left); out.append(n.value); walk(n.right)\n        walk(self.root)\n        return out\n\n    def preorder(self):\n        out = []\n        def walk(n):\n            if n:\n                out.append(n.value); walk(n.left); walk(n.right)\n        walk(self.root)\n        return out\n\n    def level_order(self):\n        out, q = [], deque([self.root])\n        while q:\n            n = q.popleft()\n            if n is None:\n                continue\n            out.append(n.value)\n            q.append(n.left)\n            q.append(n.right)\n        return out\n\n    def height(self):\n        def h(n):\n            return -1 if n is None else 1 + max(h(n.left), h(n.right))\n        return h(self.root)\n\n    def size(self):\n        def s(n):\n            return 0 if n is None else 1 + s(n.left) + s(n.right)\n        return s(self.root)\n",
+      "useful_methods": [
+        {
+          "name": "insert",
+          "signature": "tree.insert(x)",
+          "what_it_does": "Adds x in the right place: left if smaller, right if larger or equal.",
+          "example_code": "t = BST()\nt.insert(5)\nt.insert(3)\nt.insert(8)\nprint(t.root.value, t.root.left.value, t.root.right.value)\n",
+          "why_this_output": "5 became the root. 3 is smaller, so it went left. 8 is larger, so it went right.",
+          "cost": "O(log n) balanced, O(n) lopsided",
+          "tip": "This BST sends equal values right. An ordinary BST can become a long chain, making operations O(n).",
+          "expected_output": "5 3 8\n"
+        },
+        {
+          "name": "contains",
+          "signature": "tree.contains(x)",
+          "what_it_does": "Checks whether x is in the tree by choosing left or right at each node.",
+          "example_code": "t = BST()\nfor v in [50, 30, 70, 20, 40, 60, 80]:\n    t.insert(v)\n\nprint(t.contains(60))\nprint(t.contains(65))\n",
+          "why_this_output": "60 is found: go right of 50 to 70, then left to 60. 65 would sit to the right of 60, but that spot is empty, so it is not found.",
+          "cost": "O(log n) balanced, O(n) lopsided",
+          "tip": "Search is O(log n) only when the tree is balanced; a skewed tree takes O(n).",
+          "expected_output": "True\nFalse\n"
+        },
+        {
+          "name": "minimum",
+          "signature": "tree.minimum()",
+          "what_it_does": "Returns the smallest value by following left links, or None if the tree is empty.",
+          "example_code": "t = BST()\nfor v in [50, 30, 70, 20, 40, 60, 80]:\n    t.insert(v)\n\nprint(t.minimum())\n",
+          "why_this_output": "Starting at 50 we keep going left: 30, then 20. 20 has no left child, so it is the smallest.",
+          "cost": "O(height)",
+          "tip": "Returns None for an empty tree in this example; a nonempty search follows left links.",
+          "expected_output": "20\n"
+        },
+        {
+          "name": "maximum",
+          "signature": "tree.maximum()",
+          "what_it_does": "Returns the largest value by following right links, or None if the tree is empty.",
+          "example_code": "t = BST()\nfor v in [50, 30, 70, 20, 40, 60, 80]:\n    t.insert(v)\n\nprint(t.maximum())\n",
+          "why_this_output": "Starting at 50 we keep going right: 70, then 80. 80 has no right child, so it is the largest.",
+          "cost": "O(height)",
+          "tip": "Returns None for an empty tree in this example; a nonempty search follows right links.",
+          "expected_output": "80\n"
+        },
+        {
+          "name": "inorder",
+          "signature": "tree.inorder()",
+          "what_it_does": "Lists the values left, node, right. For a search tree this is sorted order.",
+          "example_code": "t = BST()\nfor v in [50, 30, 70, 20, 40, 60, 80]:\n    t.insert(v)\n\nprint(t.inorder())\n",
+          "why_this_output": "We inserted 50, 30, 70, 20, 40, 60, 80, but inorder returns them sorted, because everything smaller sits on the left.",
+          "cost": "O(n)",
+          "tip": "This is sorted because the example is a BST; inorder traversal alone does not sort an arbitrary binary tree.",
+          "expected_output": "[20, 30, 40, 50, 60, 70, 80]\n"
+        },
+        {
+          "name": "preorder",
+          "signature": "tree.preorder()",
+          "what_it_does": "Lists the values node first, then left, then right.",
+          "example_code": "t = BST()\nfor v in [50, 30, 70, 20, 40, 60, 80]:\n    t.insert(v)\n\nprint(t.preorder())\n",
+          "why_this_output": "The root 50 comes first, then the whole left side (30, 20, 40), then the right side (70, 60, 80).",
+          "cost": "O(n)",
+          "tip": "Preorder is useful for copying a tree.",
+          "expected_output": "[50, 30, 20, 40, 70, 60, 80]\n"
+        },
+        {
+          "name": "level_order",
+          "signature": "tree.level_order()",
+          "what_it_does": "Lists the values row by row, using a queue.",
+          "example_code": "t = BST()\nfor v in [50, 30, 70, 20, 40, 60, 80]:\n    t.insert(v)\n\nprint(t.level_order())\n",
+          "why_this_output": "Row 1 is 50, row 2 is 30 and 70, and row 3 is 20, 40, 60 and 80.",
+          "cost": "O(n)",
+          "tip": "A deque makes removing the next node efficient. This traversal visits nodes by depth.",
+          "expected_output": "[50, 30, 70, 20, 40, 60, 80]\n"
+        },
+        {
+          "name": "height",
+          "signature": "tree.height()",
+          "what_it_does": "Returns the number of edges on the longest path from the root to a leaf.",
+          "example_code": "t = BST()\nfor v in [50, 30, 70, 20, 40, 60, 80]:\n    t.insert(v)\n\nprint(t.height())\n",
+          "why_this_output": "The longest path, for example 50 to 30 to 20, has 2 edges.",
+          "cost": "O(n)",
+          "tip": "A tree with only a root has height 0.",
+          "expected_output": "2\n"
+        },
+        {
+          "name": "size",
+          "signature": "tree.size()",
+          "what_it_does": "Counts all nodes.",
+          "example_code": "t = BST()\nfor v in [50, 30, 70, 20, 40, 60, 80]:\n    t.insert(v)\n\nprint(t.size())\n",
+          "why_this_output": "The count adds 1 for each node of the 7 inserted values.",
+          "cost": "O(n)",
+          "tip": "This version visits every node, so counting takes O(n); cache the count if you need repeated fast size checks.",
+          "expected_output": "7\n"
+        }
+      ]
+    },
+    {
+      "slug": "searching-sorting",
+      "title": "Searching and Sorting",
+      "description": "Find items fast and put them in order.",
+      "order": 6,
+      "useful_methods": [
+        {
+          "name": "in operator",
+          "signature": "x in collection",
+          "what_it_does": "Checks whether a value is present.",
+          "example_code": "names = [\"ana\", \"ben\"]\nprint(\"ben\" in names)\nprint(\"dev\" in names)\nprint(\"ben\" in set(names))\n",
+          "why_this_output": "'ben' is in the list, so True. 'dev' is not, so False. Using a set gives the same answer.",
+          "cost": "O(n) for a list, O(1) on average for a set or dict",
+          "tip": "Convert to a set first when you check many times.",
+          "expected_output": "True\nFalse\nTrue\n"
+        },
+        {
+          "name": "bisect_left",
+          "signature": "bisect.bisect_left(sorted_list, x)",
+          "what_it_does": "Binary search that returns the position where x is or would go.",
+          "example_code": "import bisect\na = [2, 5, 8, 12, 16]\nprint(bisect.bisect_left(a, 8))\nprint(bisect.bisect_left(a, 9))\n",
+          "why_this_output": "8 is at index 2. 9 is not in the list, so the result 3 is where 9 would be inserted to keep the order.",
+          "cost": "O(log n)",
+          "tip": "The list must already be sorted.",
+          "expected_output": "2\n3\n"
+        },
+        {
+          "name": "insort",
+          "signature": "bisect.insort(sorted_list, x)",
+          "what_it_does": "Inserts x while keeping the list sorted.",
+          "example_code": "import bisect\na = [2, 5, 8]\nbisect.insort(a, 6)\nprint(a)\n",
+          "why_this_output": "The binary search found that 6 belongs between 5 and 8, and inserted it there.",
+          "cost": "O(log n) to find, but O(n) to insert because items shift",
+          "tip": "The search is O(log n), but shifting list items makes insertion O(n); keep the list sorted first.",
+          "expected_output": "[2, 5, 6, 8]\n"
+        },
+        {
+          "name": "sorted with key and reverse",
+          "signature": "sorted(items, key=..., reverse=...)",
+          "what_it_does": "Returns a new sorted list. key says what to sort by.",
+          "example_code": "words = [\"pear\", \"fig\", \"apple\"]\nprint(sorted(words))\nprint(sorted(words, key=len))\nprint(sorted(words, reverse=True))\n",
+          "why_this_output": "The default order is alphabetical. key=len sorts by word length. reverse=True flips the alphabetical order.",
+          "cost": "O(n log n)",
+          "tip": "sorted() returns a new list and preserves the original; Python’s sort is stable.",
+          "expected_output": "['apple', 'fig', 'pear']\n['fig', 'pear', 'apple']\n['pear', 'fig', 'apple']\n"
+        },
+        {
+          "name": "list.sort",
+          "signature": "list.sort()",
+          "what_it_does": "Sorts the list itself and returns None.",
+          "example_code": "nums = [3, 1, 2]\nresult = nums.sort()\nprint(result)\nprint(nums)\n",
+          "why_this_output": "sort() changed nums in place and returned None. That is why result is None.",
+          "cost": "O(n log n)",
+          "tip": "Never write nums = nums.sort().",
+          "expected_output": "None\n[1, 2, 3]\n"
+        },
+        {
+          "name": "sort by two keys",
+          "signature": "sorted(items, key=lambda p: (a, b))",
+          "what_it_does": "Sorts by one rule first and breaks ties with a second rule.",
+          "example_code": "players = [(\"Ana\", 120), (\"Ben\", 95), (\"Cho\", 120)]\nprint(sorted(players, key=lambda p: (-p[1], p[0])))\n",
+          "why_this_output": "The key (-score, name) sorts the highest score first. Ana and Cho tie on 120, so the name breaks the tie.",
+          "cost": "O(n log n)",
+          "tip": "Tuples compare left to right, so the second key breaks ties in the first.",
+          "expected_output": "[('Ana', 120), ('Cho', 120), ('Ben', 95)]\n"
+        },
+        {
+          "name": "min and max with key",
+          "signature": "max(items, key=...)",
+          "what_it_does": "Finds the best item by a rule without sorting.",
+          "example_code": "scores = [(\"Ana\", 120), (\"Ben\", 95), (\"Cho\", 140)]\nprint(max(scores, key=lambda p: p[1]))\nprint(min(scores, key=lambda p: p[1]))\n",
+          "why_this_output": "key picks the score. Cho has the highest score, 140, and Ben has the lowest, 95.",
+          "cost": "O(n)",
+          "tip": "Cheaper than sorting when you only need one answer.",
+          "expected_output": "('Cho', 140)\n('Ben', 95)\n"
+        },
+        {
+          "name": "dict.get",
+          "signature": "dict.get(key, default)",
+          "what_it_does": "Reads a value without raising an error if the key is missing.",
+          "example_code": "ages = {\"ana\": 20}\nprint(ages.get(\"ana\"))\nprint(ages.get(\"ben\"))\nprint(ages.get(\"ben\", 0))\n",
+          "why_this_output": "ana exists, so it returns 20. ben is missing, so you get None, or the default 0 if you give one.",
+          "cost": "O(1) on average",
+          "tip": "ages['ben'] would raise a KeyError.",
+          "expected_output": "20\nNone\n0\n"
+        },
+        {
+          "name": "set add, discard and in",
+          "signature": "set.add(x), set.discard(x)",
+          "what_it_does": "Adds or removes items in a set, which never keeps duplicates.",
+          "example_code": "s = set()\ns.add(3)\ns.add(3)\ns.add(5)\nprint(s)\ns.discard(3)\nprint(s)\nprint(5 in s)\n",
+          "why_this_output": "Adding 3 twice keeps only one 3. discard(3) removed it, leaving 5, so '5 in s' is True.",
+          "cost": "O(1) on average",
+          "tip": "discard does not raise an error if the item is missing, but remove does.",
+          "expected_output": "{3, 5}\n{5}\nTrue\n"
+        },
+        {
+          "name": "set operations",
+          "signature": "a | b, a & b, a - b",
+          "what_it_does": "Joins, intersects, or subtracts sets.",
+          "example_code": "a = {1, 2, 3}\nb = {3, 4}\nprint(a | b)\nprint(a & b)\nprint(a - b)\n",
+          "why_this_output": "a | b is everything in either set. a & b is only what both share, 3. a - b is what a has that b does not: 1 and 2.",
+          "cost": "O(len a + len b)",
+          "tip": "Sets remove duplicates and have no guaranteed display order; sort the result if order matters.",
+          "expected_output": "{1, 2, 3, 4}\n{3}\n{1, 2}\n"
+        }
+      ]
+    }
+  ],
+  "lessons": [
+    {
+      "topic_slug": "arrays",
+      "order_no": 1,
+      "title": "Arrays: Fast Lookup by Position",
+      "summary": "Use an array when you need to jump straight to an item by its position.",
+      "what_is_it": "An array stores items one after another in memory, each with a numbered position called an index. In Python, a list works as a dynamic array that can grow.",
+      "analogy": "A row of numbered lockers. If you know the locker number, you walk straight to it without opening the others.",
+      "why_use_it": "Computers can calculate where item number i lives and jump there in one step. That makes reading and updating by position very fast, no matter how long the array is.",
+      "where_used": [
+        "Scores, prices, and sensor readings stored in order",
+        "Image pixels (a grid of numbers)",
+        "Game boards and maps (2D arrays)",
+        "Lookup tables, such as the number of days in each month",
+        "The hidden storage inside other structures such as stacks and hash tables"
+      ],
+      "when_to_use": [
+        "You often read or change items by position",
+        "You mostly add and remove at the end",
+        "You need to loop over everything quickly",
+        "The items are the same kind of thing (all scores, all names)"
+      ],
+      "when_not_to_use": [
+        "You insert or delete at the front or middle a lot, because other items must shift",
+        "You search for a value in a big unsorted list again and again (a set or dict is better)",
+        "You need an item to keep its place while others come and go"
+      ],
+      "examples": [
+        {
+          "title": "Class scores: read by position and loop",
+          "what_to_notice": "Reading scores[0] and scores[-1] takes one step each. The loop visits every item once.",
+          "code": "scores = [72, 85, 90, 64, 78]\nprint(\"First score:\", scores[0])\nprint(\"Last score:\", scores[-1])\nprint(\"Number of scores:\", len(scores))\nprint(\"Highest:\", max(scores))\nprint(\"Average:\", sum(scores) / len(scores))\nfor i, s in enumerate(scores):\n    print(\"Student\", i + 1, \"scored\", s)\n",
+          "expected_output": "First score: 72\nLast score: 78\nNumber of scores: 5\nHighest: 90\nAverage: 77.8\nStudent 1 scored 72\nStudent 2 scored 85\nStudent 3 scored 90\nStudent 4 scored 64\nStudent 5 scored 78\n",
+          "output_explanation": [
+            {
+              "shows": "First score: 72",
+              "why": "scores[0] reads index 0, the first item. Indexes start at 0, not 1."
+            },
+            {
+              "shows": "Last score: 78",
+              "why": "scores[-1] counts from the end, so -1 is the last item."
+            },
+            {
+              "shows": "Number of scores: 5",
+              "why": "len(scores) counts the items in the list."
+            },
+            {
+              "shows": "Highest: 90",
+              "why": "max(scores) checks every item and returns the biggest one."
+            },
+            {
+              "shows": "Average: 77.8",
+              "why": "sum(scores) adds all the items (389). Dividing by len(scores), which is 5, gives 77.8."
+            },
+            {
+              "shows": "Student 1 scored 72",
+              "why": "enumerate(scores) gives the index i and the value s together. We print i + 1 because people count from 1, but indexes start at 0."
+            }
+          ]
+        },
+        {
+          "title": "A game board is a 2D array",
+          "what_to_notice": "board[row][column] reaches any cell directly. Changing one cell does not move the others.",
+          "code": "board = [\n    [\"X\", \"O\", \"X\"],\n    [\" \", \"X\", \"O\"],\n    [\"O\", \" \", \"X\"],\n]\nboard[1][0] = \"O\"\nfor row in board:\n    print(\" | \".join(row))\nprint(\"Center cell:\", board[1][1])\nprint(\"Diagonal wins:\", board[0][0] == board[1][1] == board[2][2])\n",
+          "expected_output": "X | O | X\nO | X | O\nO |   | X\nCenter cell: X\nDiagonal wins: True\n",
+          "output_explanation": [
+            {
+              "shows": "O | X | O",
+              "why": "board[1][0] was changed to O, so the first cell of the second row is now O. Only that one cell changed."
+            },
+            {
+              "shows": "X | O | X",
+              "why": "Each row is a list. The join method glues the cells of a row together with ' | ' between them."
+            },
+            {
+              "shows": "Center cell: X",
+              "why": "board[1][1] means row 1, column 1, which is the center of a 3 by 3 board."
+            },
+            {
+              "shows": "Diagonal wins: True",
+              "why": "board[0][0], board[1][1] and board[2][2] are all X, so the chained == comparison is True."
+            }
+          ]
+        },
+        {
+          "title": "Why inserting at the front is slow",
+          "what_to_notice": "Count how many items must move. Adding at the end moves none, but adding at the front moves everything.",
+          "code": "def shifts_for_insert(length, index):\n    return length - index\n\nn = 1000\nprint(\"Insert at end:   \", shifts_for_insert(n, n), \"items move\")\nprint(\"Insert at middle:\", shifts_for_insert(n, n // 2), \"items move\")\nprint(\"Insert at front: \", shifts_for_insert(n, 0), \"items move\")\n",
+          "expected_output": "Insert at end:    0 items move\nInsert at middle: 500 items move\nInsert at front:  1000 items move\n",
+          "output_explanation": [
+            {
+              "shows": "Insert at end:    0 items move",
+              "why": "Inserting at the end (index n) leaves nobody after it, so length - index = 0 items shift."
+            },
+            {
+              "shows": "Insert at middle: 500 items move",
+              "why": "At index 500 in a list of 1000, the 500 items after it must each move one place to the right."
+            },
+            {
+              "shows": "Insert at front:  1000 items move",
+              "why": "At index 0 every one of the 1000 items must move. That is why insert(0, x) on a list is O(n)."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "Read or write by index",
+          "time": "O(1)"
+        },
+        {
+          "operation": "Append at the end",
+          "time": "O(1) on average"
+        },
+        {
+          "operation": "Insert or delete at the front or middle",
+          "time": "O(n)"
+        },
+        {
+          "operation": "Search for a value (unsorted)",
+          "time": "O(n)"
+        }
+      ],
+      "key_takeaways": [
+        "Arrays are best at reading by position.",
+        "Inserting or deleting away from the end is slow, because items shift.",
+        "Choose an array when order and position matter and changes happen mostly at the end."
+      ],
+      "references": [
+        {
+          "title": "Open Data Structures",
+          "author": "Pat Morin",
+          "url": "https://opendatastructures.org",
+          "source_type": "book",
+          "license": "Open license (check site for terms)",
+          "location": "Chapter on array-based lists"
+        },
+        {
+          "title": "Introduction to Algorithms, 4th edition",
+          "author": "Cormen, Leiserson, Rivest, Stein",
+          "url": "https://mitpress.mit.edu/9780262367509/introduction-to-algorithms/",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "4th ed., §10.1, simple array-based data structures."
+        },
+        {
+          "title": "TimeComplexity (Python Wiki)",
+          "author": "Python community",
+          "url": "https://wiki.python.org/moin/TimeComplexity",
+          "source_type": "documentation",
+          "license": "Cited only",
+          "location": "List operations table"
+        }
+      ],
+      "difficulty": "beginner",
+      "status": "final"
+    },
+    {
+      "topic_slug": "arrays",
+      "order_no": 2,
+      "title": "2D Arrays: Grids and Tables",
+      "summary": "Use a 2D array when your data naturally has rows and columns.",
+      "what_is_it": "A 2D array is an array whose items are themselves arrays. You reach a cell with two indexes: grid[row][column].",
+      "analogy": "A spreadsheet or the seats in a cinema: you find a seat by its row and its seat number.",
+      "why_use_it": "Some data has two directions, and a 2D array mirrors that shape. Any cell can be reached in one step, and neighbors are easy to find by adding or subtracting 1 from the row or column.",
+      "where_used": [
+        "Game boards such as tic-tac-toe, chess, and Minesweeper",
+        "Images, where each cell is a pixel",
+        "Spreadsheets and tables of numbers",
+        "Seat or room booking maps",
+        "Maps and mazes in games",
+        "Matrices in math and machine learning"
+      ],
+      "when_to_use": [
+        "Data is arranged in rows and columns",
+        "Every row has the same length",
+        "You often look at a cell and its neighbors"
+      ],
+      "when_not_to_use": [
+        "The grid is huge but mostly empty (a dict keyed by position uses less memory)",
+        "Rows have very different lengths",
+        "Your data is really just one list"
+      ],
+      "examples": [
+        {
+          "title": "Cinema seats",
+          "what_to_notice": "Each seat is found with [row][column]. Counting free seats means checking every row.",
+          "code": "rows, cols = 3, 4\nseats = [[\".\" for _ in range(cols)] for _ in range(rows)]\nseats[1][2] = \"X\"\nseats[0][0] = \"X\"\nfor row in seats:\n    print(\" \".join(row))\nfree = sum(row.count(\".\") for row in seats)\nprint(\"Free seats:\", free)\n",
+          "expected_output": "X . . .\n. . X .\n. . . .\nFree seats: 10\n",
+          "output_explanation": [
+            {
+              "shows": "X . . .",
+              "why": "seats[0][0] = 'X' booked the first seat of row 0. The join method prints each row on one line."
+            },
+            {
+              "shows": ". . X .",
+              "why": "seats[1][2] = 'X' booked row 1, column 2. Columns start at 0, so that is the third seat."
+            },
+            {
+              "shows": "Free seats: 10",
+              "why": "row.count('.') counts the free seats in each row (3, 3 and 4), and sum() adds them up to 10."
+            }
+          ]
+        },
+        {
+          "title": "A classic mistake: copied rows",
+          "what_to_notice": "Multiplying a list copies the reference, not the row. Always build rows with a comprehension.",
+          "code": "bad = [[\".\"] * 3] * 2\nbad[0][0] = \"X\"\nprint(\"Bad: \", bad)\n\ngood = [[\".\"] * 3 for _ in range(2)]\ngood[0][0] = \"X\"\nprint(\"Good:\", good)\n",
+          "expected_output": "Bad:  [['X', '.', '.'], ['X', '.', '.']]\nGood: [['X', '.', '.'], ['.', '.', '.']]\n",
+          "output_explanation": [
+            {
+              "shows": "Bad:  [['X', '.', '.'], ['X', '.', '.']]",
+              "why": "[row] * 2 repeats the same list object twice, so both rows are one list. Changing bad[0][0] changes both rows."
+            },
+            {
+              "shows": "Good: [['X', '.', '.'], ['.', '.', '.']]",
+              "why": "The comprehension builds a new list for every row, so only row 0 changes."
+            }
+          ]
+        },
+        {
+          "title": "Counting neighbors (Minesweeper)",
+          "what_to_notice": "Neighbors are found by adding -1, 0, or 1 to the row and column. Always check the edges.",
+          "code": "mines = [\n    [0, 1, 0],\n    [0, 0, 1],\n    [1, 0, 0],\n]\n\ndef count_neighbors(grid, r, c):\n    total = 0\n    for dr in (-1, 0, 1):\n        for dc in (-1, 0, 1):\n            if dr == 0 and dc == 0:\n                continue\n            nr, nc = r + dr, c + dc\n            if 0 <= nr < len(grid) and 0 <= nc < len(grid[0]):\n                total += grid[nr][nc]\n    return total\n\nprint(\"Mines around (1, 1):\", count_neighbors(mines, 1, 1))\nprint(\"Mines around (0, 0):\", count_neighbors(mines, 0, 0))\n",
+          "expected_output": "Mines around (1, 1): 3\nMines around (0, 0): 1\n",
+          "output_explanation": [
+            {
+              "shows": "Mines around (1, 1): 3",
+              "why": "The loops visit the 8 cells around (1, 1). Mines are at (0, 1), (1, 2) and (2, 0), and all three touch the center, so the total is 3."
+            },
+            {
+              "shows": "Mines around (0, 0): 1",
+              "why": "A corner has only 3 neighbors inside the grid. The bounds check skips the cells outside, and only (0, 1) has a mine."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "Read or write one cell",
+          "time": "O(1)"
+        },
+        {
+          "operation": "Visit every cell",
+          "time": "O(rows x columns)"
+        },
+        {
+          "operation": "Memory used",
+          "time": "rows x columns cells"
+        }
+      ],
+      "key_takeaways": [
+        "Use grid[row][column] for data with two directions.",
+        "Build rows with a comprehension, never with list multiplication.",
+        "Check the edges when looking at neighbors."
+      ],
+      "references": [
+        {
+          "title": "Algorithms, 4th edition",
+          "author": "Sedgewick and Wayne",
+          "url": "https://algs4.cs.princeton.edu",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "Fundamentals chapter, arrays including two-dimensional arrays"
+        },
+        {
+          "title": "Python documentation",
+          "author": "Python Software Foundation",
+          "url": "https://docs.python.org/3/",
+          "source_type": "documentation",
+          "license": "Cited only",
+          "location": "Tutorial, nested list comprehensions"
+        },
+        {
+          "title": "Introduction to Algorithms, 4th edition",
+          "author": "Cormen, Leiserson, Rivest, Stein",
+          "url": "https://mitpress.mit.edu/9780262367509/introduction-to-algorithms/",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "4th ed., §10.1, arrays and matrices."
+        }
+      ],
+      "difficulty": "beginner",
+      "status": "final"
+    },
+    {
+      "topic_slug": "arrays",
+      "order_no": 3,
+      "title": "Dynamic Arrays: How a Python List Grows",
+      "summary": "See why appending to a Python list is cheap on average, even though the list sometimes has to copy itself.",
+      "what_is_it": "A dynamic array is an array that can grow. When it runs out of room, it allocates a bigger block and copies the items over. The doubling example below is a teaching model; Python does not promise that its lists grow by exactly doubling.",
+      "analogy": "Moving to a bigger house when your old one is full. Moving is a hassle, but you do it rarely, so most days cost nothing extra.",
+      "why_use_it": "You often do not know how many items you will have. A dynamic array lets you keep adding without choosing a size up front, and the average cost of an append stays small.",
+      "where_used": [
+        "Python lists",
+        "Java ArrayList",
+        "C++ vector",
+        "JavaScript arrays",
+        "Any program that collects results one at a time"
+      ],
+      "when_to_use": [
+        "You do not know the final size",
+        "You add mostly at the end",
+        "You still want fast access by index"
+      ],
+      "when_not_to_use": [
+        "Every single append must be fast with no occasional slow copy (real-time systems)",
+        "You insert at the front a lot",
+        "Memory is very tight, since spare capacity is wasted space"
+      ],
+      "examples": [
+        {
+          "title": "Watch the array grow",
+          "what_to_notice": "Capacity doubles when the array is full, and every item is copied. The copies happen only when the size reaches 1, 2, 4, 8, and so on.",
+          "code": "class DynamicArray:\n    def __init__(self):\n        self.capacity = 1\n        self.size = 0\n        self.data = [None]\n        self.copies = 0\n\n    def append(self, value):\n        if self.size == self.capacity:\n            self.capacity *= 2\n            new = [None] * self.capacity\n            for i in range(self.size):\n                new[i] = self.data[i]\n                self.copies += 1\n            self.data = new\n        self.data[self.size] = value\n        self.size += 1\n\narr = DynamicArray()\nfor i in range(1, 17):\n    arr.append(i)\n    print(f\"size={arr.size:2d} capacity={arr.capacity:2d} total copies={arr.copies}\")\n",
+          "expected_output": "size= 1 capacity= 1 total copies=0\nsize= 2 capacity= 2 total copies=1\nsize= 3 capacity= 4 total copies=3\nsize= 4 capacity= 4 total copies=3\nsize= 5 capacity= 8 total copies=7\nsize= 6 capacity= 8 total copies=7\nsize= 7 capacity= 8 total copies=7\nsize= 8 capacity= 8 total copies=7\nsize= 9 capacity=16 total copies=15\nsize=10 capacity=16 total copies=15\nsize=11 capacity=16 total copies=15\nsize=12 capacity=16 total copies=15\nsize=13 capacity=16 total copies=15\nsize=14 capacity=16 total copies=15\nsize=15 capacity=16 total copies=15\nsize=16 capacity=16 total copies=15\n",
+          "output_explanation": [
+            {
+              "shows": "size= 1 capacity= 1 total copies=0",
+              "why": "The first item fits in the starting capacity of 1, so nothing is copied."
+            },
+            {
+              "shows": "size= 2 capacity= 2 total copies=1",
+              "why": "The array was full (1 of 1), so capacity doubled to 2 and 1 item was copied."
+            },
+            {
+              "shows": "size= 3 capacity= 4 total copies=3",
+              "why": "Full again at size 2: capacity doubled to 4 and 2 more items were copied (1 + 2 = 3)."
+            },
+            {
+              "shows": "size= 5 capacity= 8 total copies=7",
+              "why": "Full at size 4: capacity doubled to 8 and 4 more items were copied (3 + 4 = 7)."
+            },
+            {
+              "shows": "size= 9 capacity=16 total copies=15",
+              "why": "Full at size 8: capacity doubled to 16 and 8 more items were copied (7 + 8 = 15). The lines in between show no new copies, because there was spare room."
+            }
+          ]
+        },
+        {
+          "title": "Copies per append stay small",
+          "what_to_notice": "Even for 10,000 appends, there are fewer than 2 copies per append on average. This is called amortized O(1).",
+          "code": "def total_copies(n):\n    capacity, size, copies = 1, 0, 0\n    for _ in range(n):\n        if size == capacity:\n            copies += size\n            capacity *= 2\n        size += 1\n    return copies\n\nfor n in [10, 100, 1000, 10000]:\n    c = total_copies(n)\n    print(f\"n={n}: {c} copies, {c / n:.2f} per append\")\n",
+          "expected_output": "n=10: 15 copies, 1.50 per append\nn=100: 127 copies, 1.27 per append\nn=1000: 1023 copies, 1.02 per append\nn=10000: 16383 copies, 1.64 per append\n",
+          "output_explanation": [
+            {
+              "shows": "n=10: 15 copies, 1.50 per append",
+              "why": "Resizes happen at sizes 1, 2, 4 and 8, copying 1 + 2 + 4 + 8 = 15 items. 15 divided by 10 appends is 1.50."
+            },
+            {
+              "shows": "n=1000: 1023 copies, 1.02 per append",
+              "why": "The copies add up to 1 + 2 + ... + 512 = 1023, which is only about 1 copy per append."
+            },
+            {
+              "shows": "n=10000: 16383 copies, 1.64 per append",
+              "why": "The ratio moves up and down depending on where the last resize happened, but it always stays under 2. That is why append is called amortized O(1)."
+            }
+          ]
+        },
+        {
+          "title": "Appending versus inserting at the front",
+          "what_to_notice": "Adding at the end moves nothing. Adding at the front moves every existing item, every time.",
+          "code": "n = 1000\nmoves_append = 0\nmoves_front = sum(range(n))\nprint(\"Add\", n, \"items at the end:  \", moves_append, \"items moved\")\nprint(\"Add\", n, \"items at the front:\", moves_front, \"items moved\")\n",
+          "expected_output": "Add 1000 items at the end:   0 items moved\nAdd 1000 items at the front: 499500 items moved\n",
+          "output_explanation": [
+            {
+              "shows": "Add 1000 items at the end:   0 items moved",
+              "why": "Appending never shifts anything, so the number of moves is 0."
+            },
+            {
+              "shows": "Add 1000 items at the front: 499500 items moved",
+              "why": "The first insert moves 0 items, the next moves 1, then 2, up to 999. sum(range(1000)) adds these to 499500."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "Read by index",
+          "time": "O(1)"
+        },
+        {
+          "operation": "Append",
+          "time": "O(1) amortized (an occasional O(n) copy)"
+        },
+        {
+          "operation": "Insert at the front",
+          "time": "O(n)"
+        }
+      ],
+      "key_takeaways": [
+        "A Python list is a dynamic array.",
+        "Growing by doubling makes appends cheap on average.",
+        "Appending is cheap; inserting at the front is not.",
+        "The example uses doubling to explain amortized O(1) append; exact Python list capacity growth is implementation-specific."
+      ],
+      "references": [
+        {
+          "title": "Open Data Structures",
+          "author": "Pat Morin",
+          "url": "https://opendatastructures.org",
+          "source_type": "book",
+          "license": "Open license (check site for terms)",
+          "location": "Chapter on array-based lists, growing and shrinking the backing array"
+        },
+        {
+          "title": "Introduction to Algorithms, 4th edition",
+          "author": "Cormen, Leiserson, Rivest, Stein",
+          "url": "https://mitpress.mit.edu/9780262367509/introduction-to-algorithms/",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "4th ed., Ch. 16, amortized analysis; dynamic-array example is a model."
+        },
+        {
+          "title": "TimeComplexity (Python Wiki)",
+          "author": "Python community",
+          "url": "https://wiki.python.org/moin/TimeComplexity",
+          "source_type": "documentation",
+          "license": "Cited only",
+          "location": "List operations table"
+        }
+      ],
+      "difficulty": "beginner",
+      "status": "final"
+    },
+    {
+      "topic_slug": "linked-lists",
+      "order_no": 1,
+      "title": "Linked Lists: Cheap Inserts, Slow Lookups",
+      "summary": "Use a linked list when you add or remove items often and rarely need to jump to a position.",
+      "what_is_it": "A linked list is a chain of small objects called nodes. Each node holds a value and a reference to the next node.",
+      "analogy": "A treasure hunt. Each clue tells you where the next clue is, so you can only follow the chain from the start.",
+      "why_use_it": "Because nodes are connected by references, adding or removing one only changes a couple of links. Nothing has to shift, and the list grows one node at a time.",
+      "where_used": [
+        "A music playlist where each song leads to the next",
+        "Browser history with back and forward (doubly linked)",
+        "The building block inside stacks and queues",
+        "Chains that store items sharing the same spot in a hash table",
+        "Any list that grows and shrinks all the time"
+      ],
+      "when_to_use": [
+        "You insert or remove often at the front or at a spot you already hold",
+        "You do not know how big the list will get",
+        "You mostly walk through the items in order"
+      ],
+      "when_not_to_use": [
+        "You need fast access by index (use an array)",
+        "You search by value a lot, since you must walk the chain",
+        "Memory is tight, because every node stores an extra reference"
+      ],
+      "examples": [
+        {
+          "title": "A playlist: add songs at the front",
+          "what_to_notice": "Adding at the front takes the same few steps no matter how long the playlist is.",
+          "code": "class Node:\n    def __init__(self, value):\n        self.value = value\n        self.next = None\n\nhead = None\nfor song in [\"Song C\", \"Song B\", \"Song A\"]:\n    node = Node(song)\n    node.next = head\n    head = node\n\ncur = head\nwhile cur is not None:\n    print(\"Playing:\", cur.value)\n    cur = cur.next\n",
+          "expected_output": "Playing: Song A\nPlaying: Song B\nPlaying: Song C\n",
+          "output_explanation": [
+            {
+              "shows": "Playing: Song A",
+              "why": "We pushed Song C, then B, then A to the front. A went in last, so it is the head and plays first. The loop follows node.next from the head."
+            },
+            {
+              "shows": "Playing: Song C",
+              "why": "Song C was added first, so it ended up at the end of the chain."
+            }
+          ]
+        },
+        {
+          "title": "Insert after a node you already hold",
+          "what_to_notice": "Only two links change. No items move, however long the list is.",
+          "code": "class Node:\n    def __init__(self, value):\n        self.value = value\n        self.next = None\n\ndef show(head):\n    items = []\n    while head is not None:\n        items.append(head.value)\n        head = head.next\n    print(\" -> \".join(items))\n\na, c = Node(\"Song A\"), Node(\"Song C\")\na.next = c\nshow(a)\n\ndef insert_after(node, value):\n    new = Node(value)\n    new.next = node.next\n    node.next = new\n\ninsert_after(a, \"Song B\")\nshow(a)\n",
+          "expected_output": "Song A -> Song C\nSong A -> Song B -> Song C\n",
+          "output_explanation": [
+            {
+              "shows": "Song A -> Song C",
+              "why": "Before the insert, Song A points straight to Song C."
+            },
+            {
+              "shows": "Song A -> Song B -> Song C",
+              "why": "insert_after set new.next = node.next (B points to C) and then node.next = new (A points to B). Only two links changed, and nothing moved."
+            }
+          ]
+        },
+        {
+          "title": "Delete a node by relinking",
+          "what_to_notice": "The previous node skips over the deleted one. Deleting the first node is a special case.",
+          "code": "class Node:\n    def __init__(self, value):\n        self.value = value\n        self.next = None\n\ndef build(values):\n    head = None\n    for v in reversed(values):\n        node = Node(v)\n        node.next = head\n        head = node\n    return head\n\ndef show(head):\n    items = []\n    while head is not None:\n        items.append(head.value)\n        head = head.next\n    print(\" -> \".join(items))\n\ndef delete(head, value):\n    prev, cur = None, head\n    while cur is not None:\n        if cur.value == value:\n            if prev is None:\n                return cur.next\n            prev.next = cur.next\n            return head\n        prev, cur = cur, cur.next\n    return head\n\nsongs = build([\"A\", \"B\", \"C\", \"D\"])\nshow(songs)\nsongs = delete(songs, \"C\")\nshow(songs)\nsongs = delete(songs, \"A\")\nshow(songs)\n",
+          "expected_output": "A -> B -> C -> D\nA -> B -> D\nB -> D\n",
+          "output_explanation": [
+            {
+              "shows": "A -> B -> C -> D",
+              "why": "build creates the chain from the list, and show joins the values with arrows."
+            },
+            {
+              "shows": "A -> B -> D",
+              "why": "delete(songs, 'C') made B point past C straight to D. C is now unreachable."
+            },
+            {
+              "shows": "B -> D",
+              "why": "Deleting A removes the head, so delete returned cur.next and B became the new head."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "Insert at the head",
+          "time": "O(1)"
+        },
+        {
+          "operation": "Insert after a node you hold",
+          "time": "O(1)"
+        },
+        {
+          "operation": "Read the item at position i",
+          "time": "O(n)"
+        },
+        {
+          "operation": "Search for a value",
+          "time": "O(n)"
+        }
+      ],
+      "key_takeaways": [
+        "Linked lists make inserts and deletes cheap but lookups slow.",
+        "Each node needs extra memory for its link.",
+        "A doubly linked list adds a previous link, so you can walk backward."
+      ],
+      "references": [
+        {
+          "title": "Open Data Structures",
+          "author": "Pat Morin",
+          "url": "https://opendatastructures.org",
+          "source_type": "book",
+          "license": "Open license (check site for terms)",
+          "location": "Chapter on linked lists"
+        },
+        {
+          "title": "Introduction to Algorithms, 4th edition",
+          "author": "Cormen, Leiserson, Rivest, Stein",
+          "url": "https://mitpress.mit.edu/9780262367509/introduction-to-algorithms/",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "4th ed., §10.2, linked lists."
+        },
+        {
+          "title": "VisuAlgo",
+          "author": "Steven Halim and team",
+          "url": "https://visualgo.net",
+          "source_type": "reference site",
+          "license": "Cited only",
+          "location": "Linked list animation"
+        }
+      ],
+      "difficulty": "beginner",
+      "status": "final"
+    },
+    {
+      "topic_slug": "linked-lists",
+      "order_no": 2,
+      "title": "Doubly Linked Lists: Walk Both Ways",
+      "summary": "Use a doubly linked list when you need to move forward and backward, or remove a node you already hold.",
+      "what_is_it": "In a doubly linked list each node has two references: next (the node after it) and prev (the node before it).",
+      "analogy": "A two-way street. You can walk in either direction, not only forward.",
+      "why_use_it": "With a prev link you can go backward, and you can remove or insert around a node without searching for its neighbor first. That makes those jobs O(1).",
+      "where_used": [
+        "Browser back and forward buttons",
+        "Music players with previous and next",
+        "Undo and redo chains",
+        "A text editor cursor moving left and right",
+        "Caches that keep items in order of use"
+      ],
+      "when_to_use": [
+        "You need to move in both directions",
+        "You remove nodes you already have a reference to",
+        "You insert before a node, not only after"
+      ],
+      "when_not_to_use": [
+        "You only ever go forward (a singly linked list uses less memory)",
+        "You need fast access by index (use an array)",
+        "Memory is tight, since every node holds two links"
+      ],
+      "examples": [
+        {
+          "title": "Browser history: back and forward",
+          "what_to_notice": "Each page links to the page before and after it, so back and forward are one step.",
+          "code": "class Node:\n    def __init__(self, url):\n        self.url = url\n        self.prev = None\n        self.next = None\n\nclass Browser:\n    def __init__(self):\n        self.current = Node(\"home\")\n\n    def visit(self, url):\n        page = Node(url)\n        self.current.next = page\n        page.prev = self.current\n        self.current = page\n        print(\"Visited\", url)\n\n    def back(self):\n        if self.current.prev:\n            self.current = self.current.prev\n            print(\"Back to\", self.current.url)\n        else:\n            print(\"Cannot go back\")\n\n    def forward(self):\n        if self.current.next:\n            self.current = self.current.next\n            print(\"Forward to\", self.current.url)\n        else:\n            print(\"Cannot go forward\")\n\nb = Browser()\nb.visit(\"news\")\nb.visit(\"sports\")\nb.back()\nb.back()\nb.back()\nb.forward()\n",
+          "expected_output": "Visited news\nVisited sports\nBack to news\nBack to home\nCannot go back\nForward to news\n",
+          "output_explanation": [
+            {
+              "shows": "Visited news",
+              "why": "visit() links the new page after the current one and then moves current to it."
+            },
+            {
+              "shows": "Back to news",
+              "why": "back() follows the prev link from sports to news."
+            },
+            {
+              "shows": "Back to home",
+              "why": "Going back again follows prev from news to home."
+            },
+            {
+              "shows": "Cannot go back",
+              "why": "The home page has no prev (it is None), so the if check fails and the else message prints."
+            },
+            {
+              "shows": "Forward to news",
+              "why": "forward() follows the next link from home to news, the page we just left."
+            }
+          ]
+        },
+        {
+          "title": "Remove a node you already hold",
+          "what_to_notice": "The node knows both neighbors, so it can be unlinked in two steps with no searching.",
+          "code": "class Node:\n    def __init__(self, value):\n        self.value = value\n        self.prev = None\n        self.next = None\n\nnodes = [Node(v) for v in [\"A\", \"B\", \"C\", \"D\"]]\nfor left, right in zip(nodes, nodes[1:]):\n    left.next = right\n    right.prev = left\n\ndef remove(node):\n    if node.prev:\n        node.prev.next = node.next\n    if node.next:\n        node.next.prev = node.prev\n\ndef forward(start):\n    out = []\n    while start:\n        out.append(start.value)\n        start = start.next\n    return out\n\ndef backward(end):\n    out = []\n    while end:\n        out.append(end.value)\n        end = end.prev\n    return out\n\nremove(nodes[2])\nprint(\"Forward: \", \" -> \".join(forward(nodes[0])))\nprint(\"Backward:\", \" -> \".join(backward(nodes[3])))\n",
+          "expected_output": "Forward:  A -> B -> D\nBackward: D -> B -> A\n",
+          "output_explanation": [
+            {
+              "shows": "Forward:  A -> B -> D",
+              "why": "remove(nodes[2]) took out node C by setting B.next to D and D.prev to B. Walking forward now skips C."
+            },
+            {
+              "shows": "Backward: D -> B -> A",
+              "why": "Walking backward through prev also skips C, because both directions were relinked."
+            }
+          ]
+        },
+        {
+          "title": "Insert before a node",
+          "what_to_notice": "Inserting before a node is easy because prev tells you who comes before it.",
+          "code": "class Node:\n    def __init__(self, value):\n        self.value = value\n        self.prev = None\n        self.next = None\n\ndef insert_before(node, value):\n    new = Node(value)\n    new.prev = node.prev\n    new.next = node\n    if node.prev:\n        node.prev.next = new\n    node.prev = new\n    return new\n\na, c = Node(\"A\"), Node(\"C\")\na.next, c.prev = c, a\ninsert_before(c, \"B\")\n\ncur = a\nitems = []\nwhile cur:\n    items.append(cur.value)\n    cur = cur.next\nprint(\" <-> \".join(items))\n",
+          "expected_output": "A <-> B <-> C\n",
+          "output_explanation": [
+            {
+              "shows": "A <-> B <-> C",
+              "why": "insert_before(c, 'B') used c.prev (A) to link A to the new node B, linked B to C, and updated C.prev to B."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "Insert or remove a node you hold",
+          "time": "O(1)"
+        },
+        {
+          "operation": "Move to the next or previous node",
+          "time": "O(1)"
+        },
+        {
+          "operation": "Read the item at position i",
+          "time": "O(n)"
+        },
+        {
+          "operation": "Memory",
+          "time": "Two links per node"
+        }
+      ],
+      "key_takeaways": [
+        "Two links let you walk both ways.",
+        "Removing a node you already hold is O(1).",
+        "The price is extra memory and more links to keep correct."
+      ],
+      "references": [
+        {
+          "title": "Open Data Structures",
+          "author": "Pat Morin",
+          "url": "https://opendatastructures.org",
+          "source_type": "book",
+          "license": "Open license (check site for terms)",
+          "location": "Chapter on linked lists, doubly linked lists"
+        },
+        {
+          "title": "Introduction to Algorithms, 4th edition",
+          "author": "Cormen, Leiserson, Rivest, Stein",
+          "url": "https://mitpress.mit.edu/9780262367509/introduction-to-algorithms/",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "4th ed., §10.2, linked lists."
+        },
+        {
+          "title": "VisuAlgo",
+          "author": "Steven Halim and team",
+          "url": "https://visualgo.net",
+          "source_type": "reference site",
+          "license": "Cited only",
+          "location": "Linked list animation"
+        }
+      ],
+      "difficulty": "beginner",
+      "status": "final"
+    },
+    {
+      "topic_slug": "linked-lists",
+      "order_no": 3,
+      "title": "Circular Linked Lists: Going Around in a Loop",
+      "summary": "Use a circular linked list when you need to cycle through items over and over.",
+      "what_is_it": "In a circular linked list the last node points back to the first node, so the list has no end. You can keep following next forever.",
+      "analogy": "Players sitting around a table. After the last player, it is the first player's turn again.",
+      "why_use_it": "Some jobs repeat in a cycle, such as turn order. A circular list does this without special code to restart from the beginning.",
+      "where_used": [
+        "Turn order in board and multiplayer games",
+        "Round-robin scheduling of tasks",
+        "Music players with repeat all",
+        "Image carousels",
+        "Buffers that reuse the same slots"
+      ],
+      "when_to_use": [
+        "You cycle through items again and again",
+        "Every item should get a fair turn",
+        "You do not need a clear start or end"
+      ],
+      "when_not_to_use": [
+        "You need a clear end (it is easy to loop forever by mistake)",
+        "You need access by index",
+        "You rarely repeat the cycle"
+      ],
+      "examples": [
+        {
+          "title": "Turn order in a board game",
+          "what_to_notice": "After the last player, next leads back to the first player, so the turns just keep going.",
+          "code": "class Node:\n    def __init__(self, value):\n        self.value = value\n        self.next = None\n\nplayers = [Node(name) for name in [\"Ana\", \"Ben\", \"Cho\"]]\nfor i, node in enumerate(players):\n    node.next = players[(i + 1) % len(players)]\n\ncur = players[0]\nfor turn in range(1, 8):\n    print(f\"Turn {turn}: {cur.value}\")\n    cur = cur.next\n",
+          "expected_output": "Turn 1: Ana\nTurn 2: Ben\nTurn 3: Cho\nTurn 4: Ana\nTurn 5: Ben\nTurn 6: Cho\nTurn 7: Ana\n",
+          "output_explanation": [
+            {
+              "shows": "Turn 1: Ana",
+              "why": "cur starts at the first node, Ana."
+            },
+            {
+              "shows": "Turn 4: Ana",
+              "why": "After Cho, cho.next points back to Ana, so the cycle restarts with no special code."
+            },
+            {
+              "shows": "Turn 7: Ana",
+              "why": "7 turns over 3 players ends on the first player again, because 7 divided by 3 leaves a remainder of 1."
+            }
+          ]
+        },
+        {
+          "title": "Walk exactly one lap",
+          "what_to_notice": "There is no None to stop at, so remember the start and stop when you return to it.",
+          "code": "class Node:\n    def __init__(self, value):\n        self.value = value\n        self.next = None\n\nnodes = [Node(v) for v in [10, 20, 30, 40]]\nfor i, node in enumerate(nodes):\n    node.next = nodes[(i + 1) % len(nodes)]\n\nstart = nodes[0]\ncur = start\ncount = 0\nwhile True:\n    print(\"Visiting\", cur.value)\n    count += 1\n    cur = cur.next\n    if cur is start:\n        break\nprint(\"One full lap:\", count, \"nodes\")\n",
+          "expected_output": "Visiting 10\nVisiting 20\nVisiting 30\nVisiting 40\nOne full lap: 4 nodes\n",
+          "output_explanation": [
+            {
+              "shows": "Visiting 10",
+              "why": "We start at the first node and print it."
+            },
+            {
+              "shows": "One full lap: 4 nodes",
+              "why": "After 40, next leads back to 10. The check cur is start becomes True, so break stops the loop after exactly 4 nodes."
+            }
+          ]
+        },
+        {
+          "title": "The counting-out game",
+          "what_to_notice": "Players stand in a circle and every 3rd player leaves. A circular list removes them with one relink each time.",
+          "code": "class Node:\n    def __init__(self, value):\n        self.value = value\n        self.next = None\n\nn, step = 7, 3\nnodes = [Node(i) for i in range(1, n + 1)]\nfor i, node in enumerate(nodes):\n    node.next = nodes[(i + 1) % n]\n\nprev, cur = nodes[-1], nodes[0]\nwhile cur.next is not cur:\n    for _ in range(step - 1):\n        prev, cur = cur, cur.next\n    print(\"Out:\", cur.value)\n    prev.next = cur.next\n    cur = cur.next\nprint(\"Winner:\", cur.value)\n",
+          "expected_output": "Out: 3\nOut: 6\nOut: 2\nOut: 7\nOut: 5\nOut: 1\nWinner: 4\n",
+          "output_explanation": [
+            {
+              "shows": "Out: 3",
+              "why": "From player 1 we move step - 1 = 2 places to reach player 3. prev.next = cur.next unlinks player 3."
+            },
+            {
+              "shows": "Out: 6",
+              "why": "Counting continues from player 4: 4, 5, 6. Player 6 leaves."
+            },
+            {
+              "shows": "Out: 1",
+              "why": "The circle shrinks, and counting wraps around from the end to the start, which works because the list is circular."
+            },
+            {
+              "shows": "Winner: 4",
+              "why": "cur.next is cur only when one node is left. Player 4 survived."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "Move to the next node",
+          "time": "O(1)"
+        },
+        {
+          "operation": "Insert or remove after a node you hold",
+          "time": "O(1)"
+        },
+        {
+          "operation": "Search for a value",
+          "time": "O(n)"
+        }
+      ],
+      "key_takeaways": [
+        "The last node links back to the first.",
+        "Always have a stopping rule, or loops never end.",
+        "Perfect for anything that goes round and round."
+      ],
+      "references": [
+        {
+          "title": "Open Data Structures",
+          "author": "Pat Morin",
+          "url": "https://opendatastructures.org",
+          "source_type": "book",
+          "license": "Open license (check site for terms)",
+          "location": "Chapter on linked lists, discussion of circular lists and the dummy node"
+        },
+        {
+          "title": "Introduction to Algorithms, 4th edition",
+          "author": "Cormen, Leiserson, Rivest, Stein",
+          "url": "https://mitpress.mit.edu/9780262367509/introduction-to-algorithms/",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "4th ed., §10.2, linked lists."
+        },
+        {
+          "title": "Algorithms, 4th edition",
+          "author": "Sedgewick and Wayne",
+          "url": "https://algs4.cs.princeton.edu",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "Fundamentals chapter, linked lists"
+        }
+      ],
+      "difficulty": "beginner",
+      "status": "final"
+    },
+    {
+      "topic_slug": "stack",
+      "order_no": 1,
+      "title": "Stack: Undo, Back, and Brackets",
+      "summary": "Use a stack when the newest item must be handled first, or when you need to go back step by step.",
+      "what_is_it": "A stack lets you add and remove items only at the top. The last item added is the first one removed (LIFO: last in, first out).",
+      "analogy": "A pile of plates. You put a plate on top and take a plate from the top, never from the middle.",
+      "why_use_it": "Many tasks need to reverse order or return to the most recent step. A stack gives you exactly that, with very simple push and pop operations that both take one step.",
+      "where_used": [
+        "Undo and redo in editors",
+        "The browser back button",
+        "The call stack that tracks which function called which",
+        "Checking matching brackets in code and math",
+        "Evaluating expressions, such as a calculator",
+        "Backtracking, such as solving a maze"
+      ],
+      "when_to_use": [
+        "The most recent item should be handled first",
+        "You process nested things, like brackets or HTML tags",
+        "You need to undo or backtrack"
+      ],
+      "when_not_to_use": [
+        "Items must be served in arrival order (use a queue)",
+        "You need to look at or remove items in the middle",
+        "You need to search for a value"
+      ],
+      "examples": [
+        {
+          "title": "Undo history",
+          "what_to_notice": "Each action is pushed. Undo pops the newest one, so actions are reversed in the opposite order.",
+          "code": "history = []\n\ndef type_text(text):\n    history.append(text)\n    print(\"Typed:\", text)\n\ndef undo():\n    if history:\n        print(\"Undid:\", history.pop())\n    else:\n        print(\"Nothing to undo\")\n\ntype_text(\"Hello\")\ntype_text(\" World\")\ntype_text(\"!\")\nundo()\nundo()\nprint(\"Text now:\", \"\".join(history))\n",
+          "expected_output": "Typed: Hello\nTyped:  World\nTyped: !\nUndid: !\nUndid:  World\nText now: Hello\n",
+          "output_explanation": [
+            {
+              "shows": "Typed: Hello",
+              "why": "type_text calls history.append, which is a push onto the stack."
+            },
+            {
+              "shows": "Undid: !",
+              "why": "history.pop() removes the last item added, which is the newest action."
+            },
+            {
+              "shows": "Undid:  World",
+              "why": "The second pop returns the next newest item, ' World' (with its leading space)."
+            },
+            {
+              "shows": "Text now: Hello",
+              "why": "Only 'Hello' is left in the list. The join method glues the remaining items into one string."
+            }
+          ]
+        },
+        {
+          "title": "Checking matching brackets",
+          "what_to_notice": "Opening brackets are pushed. Each closing bracket must match the one on top.",
+          "code": "def balanced(text):\n    pairs = {\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}\n    stack = []\n    for ch in text:\n        if ch in \"([{\":\n            stack.append(ch)\n        elif ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n    return not stack\n\nfor t in [\"(a + b) * [c]\", \"(a + b]\", \"((a)\", \"{[()]}\"]:\n    print(t, \"->\", balanced(t))\n",
+          "expected_output": "(a + b) * [c] -> True\n(a + b] -> False\n((a) -> False\n{[()]} -> True\n",
+          "output_explanation": [
+            {
+              "shows": "(a + b) * [c] -> True",
+              "why": "Each opening bracket is pushed with append. Each closing bracket pops and must match. The stack ends empty, so the text is balanced."
+            },
+            {
+              "shows": "(a + b] -> False",
+              "why": "The closing ] pops (, but the pairs dictionary says ] must match [, so the match fails."
+            },
+            {
+              "shows": "((a) -> False",
+              "why": "One ( is never closed, so the stack is not empty at the end and return not stack gives False."
+            },
+            {
+              "shows": "{[()]} -> True",
+              "why": "Brackets close in the reverse order they opened, which is exactly how a stack works."
+            }
+          ]
+        },
+        {
+          "title": "A calculator using a stack",
+          "what_to_notice": "Numbers are pushed. An operator pops two numbers, calculates, and pushes the result.",
+          "code": "def evaluate(expr):\n    stack = []\n    for token in expr.split():\n        if token in (\"+\", \"-\", \"*\"):\n            b = stack.pop()\n            a = stack.pop()\n            if token == \"+\":\n                stack.append(a + b)\n            elif token == \"-\":\n                stack.append(a - b)\n            else:\n                stack.append(a * b)\n        else:\n            stack.append(int(token))\n    return stack.pop()\n\nprint(\"3 4 + 2 *       =\", evaluate(\"3 4 + 2 *\"))\nprint(\"10 2 8 * + 3 -  =\", evaluate(\"10 2 8 * + 3 -\"))\n",
+          "expected_output": "3 4 + 2 *       = 14\n10 2 8 * + 3 -  = 23\n",
+          "output_explanation": [
+            {
+              "shows": "3 4 + 2 *       = 14",
+              "why": "Push 3 and 4. The + pops 4 and 3 and pushes 7. Push 2. The * pops 2 and 7 and pushes 14."
+            },
+            {
+              "shows": "10 2 8 * + 3 -  = 23",
+              "why": "2 * 8 = 16, then 10 + 16 = 26, then 26 - 3 = 23. We pop b first and a second, so a - b keeps the correct order."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "push (add on top)",
+          "time": "O(1)"
+        },
+        {
+          "operation": "pop (remove from top)",
+          "time": "O(1)"
+        },
+        {
+          "operation": "peek (look at top)",
+          "time": "O(1)"
+        }
+      ],
+      "key_takeaways": [
+        "Think of a stack whenever you hear undo, back, nested, or most recent first.",
+        "Always check that the stack is not empty before you pop.",
+        "In Python, a list with append and pop works as a stack."
+      ],
+      "references": [
+        {
+          "title": "Algorithms, 4th edition",
+          "author": "Sedgewick and Wayne",
+          "url": "https://algs4.cs.princeton.edu",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "Fundamentals chapter, stacks and queues"
+        },
+        {
+          "title": "Python documentation",
+          "author": "Python Software Foundation",
+          "url": "https://docs.python.org/3/",
+          "source_type": "documentation",
+          "license": "Cited only",
+          "location": "Tutorial section on using lists as stacks"
+        },
+        {
+          "title": "Introduction to Algorithms, 4th edition",
+          "author": "Cormen, Leiserson, Rivest, Stein",
+          "url": "https://mitpress.mit.edu/9780262367509/introduction-to-algorithms/",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "4th ed., §10.1, stacks."
+        }
+      ],
+      "difficulty": "beginner",
+      "status": "final"
+    },
+    {
+      "topic_slug": "stack",
+      "order_no": 2,
+      "title": "Stack on a Linked List: Same Behavior, Different Build",
+      "summary": "See that one idea (a stack) can be built in different ways, and learn when a linked-list stack is a good choice.",
+      "what_is_it": "A stack describes behavior: push, pop, and peek at the top. You can build it on an array (a Python list) or on a linked list, and users of the stack cannot tell the difference.",
+      "analogy": "The same pile of plates can sit on a shelf or on a trolley. You use it the same way.",
+      "why_use_it": "With a linked list, push and pop only change the head, so each is O(1) every time, with no resizing. It also shows the idea of separating what a structure does from how it is built.",
+      "where_used": [
+        "Languages and libraries that need a stack that never has to resize",
+        "Memory-friendly stacks where the size changes a lot",
+        "Teaching how the same behavior can have many builds",
+        "Embedded systems with careful memory control"
+      ],
+      "when_to_use": [
+        "You want every push and pop to take the same constant time",
+        "The size is unpredictable",
+        "You are learning how structures are built"
+      ],
+      "when_not_to_use": [
+        "A Python list is simpler and usually faster in practice",
+        "Memory is tight, since each node stores an extra link",
+        "You need to jump to items by position"
+      ],
+      "examples": [
+        {
+          "title": "Build a stack with nodes",
+          "what_to_notice": "The head of the list is the top of the stack. Push and pop only touch the head.",
+          "code": "class Node:\n    def __init__(self, value, next_node=None):\n        self.value = value\n        self.next = next_node\n\nclass LinkedStack:\n    def __init__(self):\n        self.head = None\n\n    def push(self, value):\n        self.head = Node(value, self.head)\n\n    def pop(self):\n        if self.head is None:\n            raise IndexError(\"pop from empty stack\")\n        value = self.head.value\n        self.head = self.head.next\n        return value\n\n    def peek(self):\n        return None if self.head is None else self.head.value\n\n    def is_empty(self):\n        return self.head is None\n\ns = LinkedStack()\nfor item in [\"a\", \"b\", \"c\"]:\n    s.push(item)\nprint(\"Top:\", s.peek())\nprint(\"Pop:\", s.pop())\nprint(\"Pop:\", s.pop())\nprint(\"Pop:\", s.pop())\ntry:\n    s.pop()\nexcept IndexError as e:\n    print(\"Error:\", e)\n",
+          "expected_output": "Top: c\nPop: c\nPop: b\nPop: a\nError: pop from empty stack\n",
+          "output_explanation": [
+            {
+              "shows": "Top: c",
+              "why": "peek() returns head.value without removing it. c was pushed last, so it is the head."
+            },
+            {
+              "shows": "Pop: c",
+              "why": "pop() returns the head value and moves head to the next node."
+            },
+            {
+              "shows": "Pop: a",
+              "why": "The last pop removes the final node, so the stack is now empty."
+            },
+            {
+              "shows": "Error: pop from empty stack",
+              "why": "Popping an empty stack raises IndexError. The try and except block catches it and prints the message."
+            }
+          ]
+        },
+        {
+          "title": "Two builds, the same results",
+          "what_to_notice": "A list-based stack and a linked stack give identical answers for the same actions.",
+          "code": "class Node:\n    def __init__(self, value, next_node=None):\n        self.value = value\n        self.next = next_node\n\nclass LinkedStack:\n    def __init__(self):\n        self.head = None\n    def push(self, v):\n        self.head = Node(v, self.head)\n    def pop(self):\n        v = self.head.value\n        self.head = self.head.next\n        return v\n\nlist_stack = []\nlinked = LinkedStack()\nfor v in [5, 8, 13]:\n    list_stack.append(v)\n    linked.push(v)\n\na = [list_stack.pop() for _ in range(3)]\nb = [linked.pop() for _ in range(3)]\nprint(\"List stack pops:  \", a)\nprint(\"Linked stack pops:\", b)\nprint(\"Same results:\", a == b)\n",
+          "expected_output": "List stack pops:   [13, 8, 5]\nLinked stack pops: [13, 8, 5]\nSame results: True\n",
+          "output_explanation": [
+            {
+              "shows": "List stack pops:   [13, 8, 5]",
+              "why": "A list stack pops from the end, so the newest value comes out first."
+            },
+            {
+              "shows": "Linked stack pops: [13, 8, 5]",
+              "why": "In the linked stack the newest value is the head, so the same order appears."
+            },
+            {
+              "shows": "Same results: True",
+              "why": "a == b compares the two lists. Same behavior, different build."
+            }
+          ]
+        },
+        {
+          "title": "Reverse the words in a sentence",
+          "what_to_notice": "Push every word, then pop them all. The order comes out reversed.",
+          "code": "class Node:\n    def __init__(self, value, next_node=None):\n        self.value = value\n        self.next = next_node\n\nhead = None\nfor word in \"stacks reverse things nicely\".split():\n    head = Node(word, head)\n\nout = []\nwhile head is not None:\n    out.append(head.value)\n    head = head.next\nprint(\" \".join(out))\n",
+          "expected_output": "nicely things reverse stacks\n",
+          "output_explanation": [
+            {
+              "shows": "nicely things reverse stacks",
+              "why": "Each word was pushed onto the head, so the last word ('nicely') is at the head and comes out first."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "push",
+          "time": "O(1) every time"
+        },
+        {
+          "operation": "pop",
+          "time": "O(1) every time"
+        },
+        {
+          "operation": "peek",
+          "time": "O(1)"
+        },
+        {
+          "operation": "Memory",
+          "time": "One extra link per item"
+        }
+      ],
+      "key_takeaways": [
+        "A stack is defined by what it does, not how it is built.",
+        "A linked stack never needs to resize.",
+        "In everyday Python, a list is usually the simplest stack."
+      ],
+      "references": [
+        {
+          "title": "Open Data Structures",
+          "author": "Pat Morin",
+          "url": "https://opendatastructures.org",
+          "source_type": "book",
+          "license": "Open license (check site for terms)",
+          "location": "Chapter on linked lists, singly linked list used as a stack"
+        },
+        {
+          "title": "Algorithms, 4th edition",
+          "author": "Sedgewick and Wayne",
+          "url": "https://algs4.cs.princeton.edu",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "Fundamentals chapter, linked-list implementation of a stack"
+        },
+        {
+          "title": "Introduction to Algorithms, 4th edition",
+          "author": "Cormen, Leiserson, Rivest, Stein",
+          "url": "https://mitpress.mit.edu/9780262367509/introduction-to-algorithms/",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "4th ed., §§10.1–10.2, stacks and linked lists."
+        }
+      ],
+      "difficulty": "beginner",
+      "status": "final"
+    },
+    {
+      "topic_slug": "stack",
+      "order_no": 3,
+      "title": "Stacks for Backtracking: Mazes, Folders, Undo and Redo",
+      "summary": "Use a stack to remember where you have been so you can go back to the last choice.",
+      "what_is_it": "Backtracking means trying one path, and when you get stuck, returning to the last point where you had a choice. A stack remembers those points in the right order.",
+      "analogy": "Leaving a trail of breadcrumbs. When you hit a dead end, you follow the crumbs back to the last fork.",
+      "why_use_it": "The most recent choice is always the first one to revisit, which is exactly how a stack works. It lets you explore deeply and return without losing your place.",
+      "where_used": [
+        "Maze and puzzle solvers",
+        "Depth-first search in maps and networks",
+        "Visiting every file in nested folders",
+        "Undo and redo in editors",
+        "Game AI that tries moves and takes them back"
+      ],
+      "when_to_use": [
+        "You explore options one path at a time",
+        "You must return to the last decision",
+        "You want to go deep before going wide"
+      ],
+      "when_not_to_use": [
+        "You need the shortest path (use a queue and breadth-first search)",
+        "The number of possibilities is huge and needs pruning or smarter methods",
+        "The order of arrival matters, not the most recent item"
+      ],
+      "examples": [
+        {
+          "title": "Solve a maze",
+          "what_to_notice": "The stack holds the path so far. At a dead end, we pop back and try another way. * marks the path found.",
+          "code": "maze = [\n    \"S.#.\",\n    \"..#.\",\n    \"#...\",\n    \"#.#E\",\n]\nrows, cols = len(maze), len(maze[0])\nstart, goal = (0, 0), (3, 3)\n\nstack = [(start, [start])]\nvisited = {start}\nsolution = None\nwhile stack:\n    (r, c), path = stack.pop()\n    if (r, c) == goal:\n        solution = path\n        break\n    for dr, dc in [(1, 0), (0, 1), (-1, 0), (0, -1)]:\n        nr, nc = r + dr, c + dc\n        if 0 <= nr < rows and 0 <= nc < cols and maze[nr][nc] != \"#\" and (nr, nc) not in visited:\n            visited.add((nr, nc))\n            stack.append(((nr, nc), path + [(nr, nc)]))\n\nprint(\"Path length:\", len(solution))\ngrid = [list(row) for row in maze]\nfor r, c in solution[1:-1]:\n    grid[r][c] = \"*\"\nfor row in grid:\n    print(\"\".join(row))\n",
+          "expected_output": "Path length: 7\nS*#.\n.*#.\n#***\n#.#E\n",
+          "output_explanation": [
+            {
+              "shows": "Path length: 7",
+              "why": "The path has 7 cells from S to E. We found it by popping a cell from the stack and pushing its unvisited neighbors."
+            },
+            {
+              "shows": "S*#.",
+              "why": "The * marks cells on the path. It starts at S and goes right to (0, 1), then down."
+            },
+            {
+              "shows": "#***",
+              "why": "Row 2 shows the path turning right along the corridor to reach the cell above E."
+            },
+            {
+              "shows": "#.#E",
+              "why": "E is reached from above. The . cells without a star were never part of the final path."
+            }
+          ]
+        },
+        {
+          "title": "List every file in nested folders",
+          "what_to_notice": "An explicit stack replaces recursion. Pop a folder, print it, push its children.",
+          "code": "tree = {\"name\": \"Projects\", \"children\": [\n    {\"name\": \"School\", \"children\": [\n        {\"name\": \"notes.txt\", \"children\": []},\n        {\"name\": \"slides.pdf\", \"children\": []},\n    ]},\n    {\"name\": \"Games\", \"children\": [\n        {\"name\": \"maze.py\", \"children\": []},\n    ]},\n]}\n\nstack = [(tree, 0)]\nwhile stack:\n    node, depth = stack.pop()\n    print(\"  \" * depth + node[\"name\"])\n    for child in reversed(node[\"children\"]):\n        stack.append((child, depth + 1))\n",
+          "expected_output": "Projects\n  School\n    notes.txt\n    slides.pdf\n  Games\n    maze.py\n",
+          "output_explanation": [
+            {
+              "shows": "Projects",
+              "why": "Projects is popped first because it is the only item on the stack. Its children are then pushed."
+            },
+            {
+              "shows": "  School",
+              "why": "We push children in reversed order, so the first child (School) is popped first. depth * 2 spaces gives the indentation."
+            },
+            {
+              "shows": "    notes.txt",
+              "why": "The stack goes deep first. School's children are handled before Games (depth-first)."
+            },
+            {
+              "shows": "  Games",
+              "why": "Games was waiting lower in the stack, so it comes after everything inside School."
+            }
+          ]
+        },
+        {
+          "title": "Undo and redo with two stacks",
+          "what_to_notice": "Undo moves an action from one stack to the other. Redo moves it back. A new action clears redo.",
+          "code": "undo_stack, redo_stack = [], []\n\ndef do(action):\n    undo_stack.append(action)\n    redo_stack.clear()\n    print(\"Did:\", action)\n\ndef undo():\n    if undo_stack:\n        action = undo_stack.pop()\n        redo_stack.append(action)\n        print(\"Undid:\", action)\n\ndef redo():\n    if redo_stack:\n        action = redo_stack.pop()\n        undo_stack.append(action)\n        print(\"Redid:\", action)\n\ndo(\"draw circle\")\ndo(\"draw square\")\nundo()\nredo()\nundo()\ndo(\"draw star\")\nredo()\nprint(\"Now:\", undo_stack)\n",
+          "expected_output": "Did: draw circle\nDid: draw square\nUndid: draw square\nRedid: draw square\nUndid: draw square\nDid: draw star\nNow: ['draw circle', 'draw star']\n",
+          "output_explanation": [
+            {
+              "shows": "Undid: draw square",
+              "why": "undo() pops from undo_stack and pushes the action onto redo_stack."
+            },
+            {
+              "shows": "Redid: draw square",
+              "why": "redo() pops from redo_stack and pushes the action back onto undo_stack."
+            },
+            {
+              "shows": "Did: draw star",
+              "why": "A new action calls redo_stack.clear(), so nothing can be redone afterward. That is why the last redo() prints nothing."
+            },
+            {
+              "shows": "Now: ['draw circle', 'draw star']",
+              "why": "undo_stack holds the actions still in effect. The undone square is gone because drawing a star cleared redo."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "push or pop",
+          "time": "O(1)"
+        },
+        {
+          "operation": "Depth-first exploration of a maze or tree",
+          "time": "O(n) for n cells or nodes"
+        }
+      ],
+      "key_takeaways": [
+        "A stack remembers the path so you can go back to the last choice.",
+        "Depth-first search is a stack-based way to explore.",
+        "Two stacks give you undo and redo."
+      ],
+      "references": [
+        {
+          "title": "Algorithms, 4th edition",
+          "author": "Sedgewick and Wayne",
+          "url": "https://algs4.cs.princeton.edu",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "Graphs chapter, depth-first search"
+        },
+        {
+          "title": "Introduction to Algorithms, 4th edition",
+          "author": "Cormen, Leiserson, Rivest, Stein",
+          "url": "https://mitpress.mit.edu/9780262367509/introduction-to-algorithms/",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "4th ed., Ch. 20, graph algorithms and depth-first search."
+        },
+        {
+          "title": "6.006 Introduction to Algorithms",
+          "author": "MIT OpenCourseWare",
+          "url": "https://ocw.mit.edu",
+          "source_type": "course",
+          "license": "Check OCW license on the course page",
+          "location": "Lectures on graph search"
+        }
+      ],
+      "difficulty": "beginner",
+      "status": "final"
+    },
+    {
+      "topic_slug": "queue",
+      "order_no": 1,
+      "title": "Queue: Fair, First-Come-First-Served",
+      "summary": "Use a queue when items must be handled in the order they arrived.",
+      "what_is_it": "A queue adds items at the back and removes them from the front. The first item added is the first one removed (FIFO: first in, first out).",
+      "analogy": "The line at the canteen. Whoever joined first is served first, and new people join at the back.",
+      "why_use_it": "Queues keep things fair and in order. They also let one part of a program add work quickly while another part handles it at its own speed.",
+      "where_used": [
+        "Print jobs waiting for a printer",
+        "Customer support tickets",
+        "Tasks waiting for the processor",
+        "Video streaming buffers",
+        "Game matchmaking lobbies",
+        "Exploring a map or network level by level (breadth-first search)"
+      ],
+      "when_to_use": [
+        "Work must be processed in arrival order",
+        "Work arrives faster than it can be handled, so it needs to wait",
+        "You explore things level by level, nearest first"
+      ],
+      "when_not_to_use": [
+        "The newest item should go first (use a stack)",
+        "Some items are more urgent than others (use a priority queue)",
+        "You need to access items in the middle"
+      ],
+      "examples": [
+        {
+          "title": "The canteen line",
+          "what_to_notice": "Students are served in exactly the order they joined.",
+          "code": "from collections import deque\n\nline = deque()\nfor name in [\"Ana\", \"Ben\", \"Cho\"]:\n    line.append(name)\n    print(name, \"joined the line\")\n\nprint(\"Waiting:\", list(line))\nwhile line:\n    print(\"Served:\", line.popleft())\n",
+          "expected_output": "Ana joined the line\nBen joined the line\nCho joined the line\nWaiting: ['Ana', 'Ben', 'Cho']\nServed: Ana\nServed: Ben\nServed: Cho\n",
+          "output_explanation": [
+            {
+              "shows": "Ana joined the line",
+              "why": "line.append(name) adds each person to the back."
+            },
+            {
+              "shows": "Waiting: ['Ana', 'Ben', 'Cho']",
+              "why": "list(line) shows the order inside the deque, which is the arrival order."
+            },
+            {
+              "shows": "Served: Ana",
+              "why": "line.popleft() removes from the front, so the first person who joined is served first (FIFO)."
+            },
+            {
+              "shows": "Served: Cho",
+              "why": "The last person to join is served last."
+            }
+          ]
+        },
+        {
+          "title": "A print queue where new jobs wait their turn",
+          "what_to_notice": "A job that arrives later goes to the back, behind the jobs already waiting.",
+          "code": "from collections import deque\n\njobs = deque([(\"report.pdf\", 3), (\"photo.png\", 1), (\"essay.docx\", 5)])\ntotal = 0\n\nname, pages = jobs.popleft()\ntotal += pages\nprint(f\"Printed {name} ({pages} pages). Pages so far: {total}\")\n\njobs.append((\"notes.txt\", 2))\nprint(\"New job added. Waiting:\", [j[0] for j in jobs])\n\nwhile jobs:\n    name, pages = jobs.popleft()\n    total += pages\n    print(f\"Printed {name} ({pages} pages). Pages so far: {total}\")\n",
+          "expected_output": "Printed report.pdf (3 pages). Pages so far: 3\nNew job added. Waiting: ['photo.png', 'essay.docx', 'notes.txt']\nPrinted photo.png (1 pages). Pages so far: 4\nPrinted essay.docx (5 pages). Pages so far: 9\nPrinted notes.txt (2 pages). Pages so far: 11\n",
+          "output_explanation": [
+            {
+              "shows": "Printed report.pdf (3 pages). Pages so far: 3",
+              "why": "popleft() took the oldest job. total += pages starts the running total at 3."
+            },
+            {
+              "shows": "New job added. Waiting: ['photo.png', 'essay.docx', 'notes.txt']",
+              "why": "append() put notes.txt at the back, behind the jobs already waiting. The list comprehension shows only the file names."
+            },
+            {
+              "shows": "Printed photo.png (1 pages). Pages so far: 4",
+              "why": "The next job in line is photo.png. 3 + 1 = 4."
+            },
+            {
+              "shows": "Printed notes.txt (2 pages). Pages so far: 11",
+              "why": "notes.txt arrived last, so it prints last. 3 + 1 + 5 + 2 = 11."
+            }
+          ]
+        },
+        {
+          "title": "Friends of friends: exploring level by level",
+          "what_to_notice": "In an unweighted network, a queue explores people by number of connections and finds a path with the fewest connections.",
+          "code": "from collections import deque\n\nfriends = {\n    \"Ana\": [\"Ben\", \"Cho\"],\n    \"Ben\": [\"Ana\", \"Dev\"],\n    \"Cho\": [\"Ana\", \"Eli\"],\n    \"Dev\": [\"Ben\"],\n    \"Eli\": [\"Cho\"],\n}\n\ndef distances(start):\n    dist = {start: 0}\n    q = deque([start])\n    while q:\n        person = q.popleft()\n        for friend in friends[person]:\n            if friend not in dist:\n                dist[friend] = dist[person] + 1\n                q.append(friend)\n    return dist\n\nfor person, d in distances(\"Ana\").items():\n    print(person, \"is\", d, \"step(s) away from Ana\")\n",
+          "expected_output": "Ana is 0 step(s) away from Ana\nBen is 1 step(s) away from Ana\nCho is 1 step(s) away from Ana\nDev is 2 step(s) away from Ana\nEli is 2 step(s) away from Ana\n",
+          "output_explanation": [
+            {
+              "shows": "Ana is 0 step(s) away from Ana",
+              "why": "The starting person is at distance 0."
+            },
+            {
+              "shows": "Ben is 1 step(s) away from Ana",
+              "why": "Ana's friends are queued first and get distance dist[person] + 1 = 1."
+            },
+            {
+              "shows": "Dev is 2 step(s) away from Ana",
+              "why": "Dev is only reached through Ben, who is processed after Ana. The queue guarantees that nearer people are handled first."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "enqueue (append at the back)",
+          "time": "O(1)"
+        },
+        {
+          "operation": "dequeue (popleft from the front)",
+          "time": "O(1)"
+        },
+        {
+          "operation": "peek at the front",
+          "time": "O(1)"
+        }
+      ],
+      "key_takeaways": [
+        "Think of a queue whenever order of arrival matters.",
+        "Use collections.deque, not list.pop(0), which shifts every item.",
+        "A queue is the tool behind exploring things level by level."
+      ],
+      "references": [
+        {
+          "title": "Algorithms, 4th edition",
+          "author": "Sedgewick and Wayne",
+          "url": "https://algs4.cs.princeton.edu",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "Fundamentals chapter, stacks and queues"
+        },
+        {
+          "title": "Python documentation",
+          "author": "Python Software Foundation",
+          "url": "https://docs.python.org/3/",
+          "source_type": "documentation",
+          "license": "Cited only",
+          "location": "Standard library documentation for collections.deque"
+        },
+        {
+          "title": "TimeComplexity (Python Wiki)",
+          "author": "Python community",
+          "url": "https://wiki.python.org/moin/TimeComplexity",
+          "source_type": "documentation",
+          "license": "Cited only",
+          "location": "deque operations table"
+        }
+      ],
+      "difficulty": "beginner",
+      "status": "final"
+    },
+    {
+      "topic_slug": "queue",
+      "order_no": 2,
+      "title": "Circular Queue: A Fixed-Size Ring Buffer",
+      "summary": "Use a circular queue when memory is fixed and old items should make room for new ones.",
+      "what_is_it": "A circular queue stores items in a fixed-size array. The front and back positions wrap around to the start when they reach the end, so freed space is reused.",
+      "analogy": "A sushi conveyor belt with a fixed number of plate slots. Plates go round, and a freed slot is used again.",
+      "why_use_it": "A plain array queue wastes the space at the front after items leave, or has to shift everything. A circular queue reuses that space with no shifting and a fixed amount of memory.",
+      "where_used": [
+        "Audio and video buffers",
+        "Keyboard and network input buffers",
+        "Keeping only the last N log messages",
+        "Scheduling tasks in a cycle",
+        "Embedded devices with fixed memory"
+      ],
+      "when_to_use": [
+        "Memory is fixed and known",
+        "Items are produced and consumed steadily",
+        "You only care about the most recent N items"
+      ],
+      "when_not_to_use": [
+        "You do not know how many items will arrive (use a growing deque)",
+        "You must never lose items",
+        "Items have different priorities"
+      ],
+      "examples": [
+        {
+          "title": "Build a circular queue",
+          "what_to_notice": "The index wraps around with % capacity. Watch E land in slot 0 after the end is reached.",
+          "code": "class CircularQueue:\n    def __init__(self, capacity):\n        self.data = [None] * capacity\n        self.capacity = capacity\n        self.front = 0\n        self.size = 0\n\n    def enqueue(self, value):\n        if self.size == self.capacity:\n            return False\n        self.data[(self.front + self.size) % self.capacity] = value\n        self.size += 1\n        return True\n\n    def dequeue(self):\n        if self.size == 0:\n            return None\n        value = self.data[self.front]\n        self.data[self.front] = None\n        self.front = (self.front + 1) % self.capacity\n        self.size -= 1\n        return value\n\nq = CircularQueue(4)\nfor x in [\"A\", \"B\", \"C\"]:\n    q.enqueue(x)\nprint(\"After A, B, C:   \", q.data)\nprint(\"Dequeue:\", q.dequeue())\nq.enqueue(\"D\")\nq.enqueue(\"E\")\nprint(\"After D, E:      \", q.data, \"front =\", q.front)\nprint(\"Enqueue F worked?\", q.enqueue(\"F\"))\n",
+          "expected_output": "After A, B, C:    ['A', 'B', 'C', None]\nDequeue: A\nAfter D, E:       ['E', 'B', 'C', 'D'] front = 1\nEnqueue F worked? False\n",
+          "output_explanation": [
+            {
+              "shows": "After A, B, C:    ['A', 'B', 'C', None]",
+              "why": "Three items fill slots 0, 1 and 2. Slot 3 is still empty (None)."
+            },
+            {
+              "shows": "Dequeue: A",
+              "why": "dequeue() reads data[front], clears it and moves front to 1 with (front + 1) % capacity."
+            },
+            {
+              "shows": "After D, E:       ['E', 'B', 'C', 'D'] front = 1",
+              "why": "D goes to slot (1 + 2) % 4 = 3 and E goes to slot (1 + 3) % 4 = 0. The % wraps E back to the start and reuses the freed slot."
+            },
+            {
+              "shows": "Enqueue F worked? False",
+              "why": "size equals capacity (4), so enqueue returns False. The queue is full."
+            }
+          ]
+        },
+        {
+          "title": "Keep only the last 3 messages",
+          "what_to_notice": "A bounded deque keeps the latest items and discards items from the opposite end when full; it offers similar behavior, though its implementation is not the circular-array queue above.",
+          "code": "from collections import deque\n\nrecent = deque(maxlen=3)\nfor msg in [\"boot\", \"login\", \"open file\", \"save\", \"logout\"]:\n    recent.append(msg)\n    print(\"Added\", msg, \"->\", list(recent))\n",
+          "expected_output": "Added boot -> ['boot']\nAdded login -> ['boot', 'login']\nAdded open file -> ['boot', 'login', 'open file']\nAdded save -> ['login', 'open file', 'save']\nAdded logout -> ['open file', 'save', 'logout']\n",
+          "output_explanation": [
+            {
+              "shows": "Added boot -> ['boot']",
+              "why": "deque(maxlen=3) starts empty and grows until it holds 3 items."
+            },
+            {
+              "shows": "Added save -> ['login', 'open file', 'save']",
+              "why": "The deque was full, so append() on the right pushed the oldest item (boot) out automatically."
+            },
+            {
+              "shows": "Added logout -> ['open file', 'save', 'logout']",
+              "why": "Only the latest 3 messages stay."
+            }
+          ]
+        },
+        {
+          "title": "When the producer is faster than the consumer",
+          "what_to_notice": "This buffer rejects new items while full. Other systems may block producers or use a different overflow policy, including dropping items.",
+          "code": "from collections import deque\n\ncapacity = 3\nbuffer = deque()\ndropped = 0\ncount = 0\n\nfor tick in range(1, 6):\n    for _ in range(2):\n        count += 1\n        if len(buffer) == capacity:\n            dropped += 1\n        else:\n            buffer.append(\"m\" + str(count))\n    served = buffer.popleft()\n    print(f\"Tick {tick}: served {served}, waiting {list(buffer)}, dropped so far {dropped}\")\n",
+          "expected_output": "Tick 1: served m1, waiting ['m2'], dropped so far 0\nTick 2: served m2, waiting ['m3', 'm4'], dropped so far 0\nTick 3: served m3, waiting ['m4', 'm5'], dropped so far 1\nTick 4: served m4, waiting ['m5', 'm7'], dropped so far 2\nTick 5: served m5, waiting ['m7', 'm9'], dropped so far 3\n",
+          "output_explanation": [
+            {
+              "shows": "Tick 1: served m1, waiting ['m2'], dropped so far 0",
+              "why": "Two items arrive (m1 and m2). One is served with popleft(), so m2 is left waiting."
+            },
+            {
+              "shows": "Tick 3: served m3, waiting ['m4', 'm5'], dropped so far 1",
+              "why": "Each tick adds 2 items but serves only 1. In tick 3 the buffer is already full when m6 arrives, so m6 is dropped."
+            },
+            {
+              "shows": "Tick 5: served m5, waiting ['m7', 'm9'], dropped so far 3",
+              "why": "By tick 5 three items have been lost, because the capacity is fixed and arrivals are faster than service."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "enqueue",
+          "time": "O(1)"
+        },
+        {
+          "operation": "dequeue",
+          "time": "O(1)"
+        },
+        {
+          "operation": "Memory",
+          "time": "Fixed: the capacity"
+        }
+      ],
+      "key_takeaways": [
+        "Wrapping the index with % makes the array behave like a ring.",
+        "Memory stays fixed, and freed slots are reused.",
+        "deque(maxlen=N) keeps the latest N items for you."
+      ],
+      "references": [
+        {
+          "title": "Open Data Structures",
+          "author": "Pat Morin",
+          "url": "https://opendatastructures.org",
+          "source_type": "book",
+          "license": "Open license (check site for terms)",
+          "location": "Chapter on array-based lists, array-based queue"
+        },
+        {
+          "title": "Introduction to Algorithms, 4th edition",
+          "author": "Cormen, Leiserson, Rivest, Stein",
+          "url": "https://mitpress.mit.edu/9780262367509/introduction-to-algorithms/",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "4th ed., §10.1, array-based queue representations."
+        },
+        {
+          "title": "Python documentation",
+          "author": "Python Software Foundation",
+          "url": "https://docs.python.org/3/",
+          "source_type": "documentation",
+          "license": "Cited only",
+          "location": "collections.deque documentation, the maxlen argument"
+        }
+      ],
+      "difficulty": "beginner",
+      "status": "final"
+    },
+    {
+      "topic_slug": "queue",
+      "order_no": 3,
+      "title": "Priority Queue: Most Urgent First",
+      "summary": "Use a priority queue when the most important item must go first, not the oldest.",
+      "what_is_it": "A priority queue gives you the item with the highest priority next. Arrival order does not decide; importance does. Python provides it in the heapq module.",
+      "analogy": "An emergency room. A patient with a serious injury is seen before someone who arrived earlier with a sprain.",
+      "why_use_it": "Some work is more urgent than other work. A priority queue always hands you the best item quickly, without sorting the whole list each time.",
+      "where_used": [
+        "Hospital triage and help desks",
+        "Operating system task schedulers",
+        "Finding shortest routes (Dijkstra's algorithm)",
+        "Event simulations in games",
+        "Merging several sorted streams"
+      ],
+      "when_to_use": [
+        "Items differ in urgency or value",
+        "You repeatedly need the best item while new items keep arriving",
+        "You only need the top item, not the full sorted order"
+      ],
+      "when_not_to_use": [
+        "Arrival order is what matters (use a plain queue)",
+        "You need everything sorted once (just sort the list)",
+        "You need to look at items in the middle"
+      ],
+      "examples": [
+        {
+          "title": "Hospital triage",
+          "what_to_notice": "Priority 1 is the most urgent. heapq always pops the smallest priority number first.",
+          "code": "import heapq\n\nwaiting = []\nheapq.heappush(waiting, (3, \"Sprained ankle\"))\nheapq.heappush(waiting, (1, \"Chest pain\"))\nheapq.heappush(waiting, (2, \"Broken arm\"))\nheapq.heappush(waiting, (3, \"Mild fever\"))\n\nwhile waiting:\n    priority, patient = heapq.heappop(waiting)\n    print(f\"Priority {priority}: {patient}\")\n",
+          "expected_output": "Priority 1: Chest pain\nPriority 2: Broken arm\nPriority 3: Mild fever\nPriority 3: Sprained ankle\n",
+          "output_explanation": [
+            {
+              "shows": "Priority 1: Chest pain",
+              "why": "heappush keeps the smallest priority number at the front, so heappop returns it first, even though it was pushed second."
+            },
+            {
+              "shows": "Priority 3: Mild fever",
+              "why": "Two items share priority 3, so Python compares the next value in the tuple (the name). 'Mild fever' comes before 'Sprained ankle' alphabetically, not by arrival."
+            }
+          ]
+        },
+        {
+          "title": "Highest score first",
+          "what_to_notice": "heapq gives the smallest item first. Storing the negative score turns it into a highest-first queue.",
+          "code": "import heapq\n\nscores = [(\"Ana\", 120), (\"Ben\", 95), (\"Cho\", 140), (\"Dev\", 110)]\nheap = []\nfor name, score in scores:\n    heapq.heappush(heap, (-score, name))\n\nprint(\"Top 3 players:\")\nfor _ in range(3):\n    neg_score, name = heapq.heappop(heap)\n    print(\" \", name, -neg_score)\n",
+          "expected_output": "Top 3 players:\n  Cho 140\n  Ana 120\n  Dev 110\n",
+          "output_explanation": [
+            {
+              "shows": "Cho 140",
+              "why": "We pushed -score, so Cho's -140 is the smallest value and comes out first. -neg_score turns it back into 140."
+            },
+            {
+              "shows": "Dev 110",
+              "why": "Third place: -110 is smaller than Ben's -95, so Dev comes before Ben. Only 3 pops happen, so Ben is never printed."
+            }
+          ]
+        },
+        {
+          "title": "Events arrive out of order but run in time order",
+          "what_to_notice": "The next event is always the one with the smallest time, no matter when it was added.",
+          "code": "import heapq\n\nevents = []\nheapq.heappush(events, (5, \"enemy appears\"))\nheapq.heappush(events, (2, \"door opens\"))\nheapq.heappush(events, (9, \"boss wakes\"))\nheapq.heappush(events, (3, \"coin spawns\"))\n\nwhile events:\n    time, what = heapq.heappop(events)\n    print(f\"t={time}: {what}\")\n",
+          "expected_output": "t=2: door opens\nt=3: coin spawns\nt=5: enemy appears\nt=9: boss wakes\n",
+          "output_explanation": [
+            {
+              "shows": "t=2: door opens",
+              "why": "The events were pushed with times 5, 2, 9 and 3, but heappop always returns the smallest time."
+            },
+            {
+              "shows": "t=9: boss wakes",
+              "why": "The latest event runs last, no matter how early it was added."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "push (heappush)",
+          "time": "O(log n)"
+        },
+        {
+          "operation": "pop the best (heappop)",
+          "time": "O(log n)"
+        },
+        {
+          "operation": "Peek at the best",
+          "time": "O(1)"
+        }
+      ],
+      "key_takeaways": [
+        "A priority queue serves the most important item first.",
+        "Python heapq is a min-heap; negate values for highest-first.",
+        "Use it when urgency matters more than arrival time."
+      ],
+      "references": [
+        {
+          "title": "Python documentation",
+          "author": "Python Software Foundation",
+          "url": "https://docs.python.org/3/",
+          "source_type": "documentation",
+          "license": "Cited only",
+          "location": "heapq module documentation, including priority queue implementation notes"
+        },
+        {
+          "title": "Open Data Structures",
+          "author": "Pat Morin",
+          "url": "https://opendatastructures.org",
+          "source_type": "book",
+          "license": "Open license (check site for terms)",
+          "location": "Chapter on heaps"
+        },
+        {
+          "title": "Introduction to Algorithms, 4th edition",
+          "author": "Cormen, Leiserson, Rivest, Stein",
+          "url": "https://mitpress.mit.edu/9780262367509/introduction-to-algorithms/",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "4th ed., §6.5, priority queues."
+        }
+      ],
+      "difficulty": "beginner",
+      "status": "final"
+    },
+    {
+      "topic_slug": "trees",
+      "order_no": 1,
+      "title": "Trees: Organize Data in Levels",
+      "summary": "Use a tree when data has a parent-child hierarchy, or when you want fast searching in sorted data.",
+      "what_is_it": "A tree is a set of nodes connected from a single top node called the root. Each node can have children below it, and nodes with no children are called leaves. There are no loops.",
+      "analogy": "Folders inside folders on your computer, or a family tree.",
+      "why_use_it": "A lot of real data has levels, and a flat list cannot show that. Trees also make searching fast: a binary search tree lets you ignore about half of the remaining data at each step.",
+      "where_used": [
+        "File systems (folders and files)",
+        "The structure of a web page (HTML)",
+        "Company org charts and family trees",
+        "Category menus in shops",
+        "Autocomplete and spell checking (tries)",
+        "Database indexes (B-trees)",
+        "Decision trees in AI"
+      ],
+      "when_to_use": [
+        "Data naturally has parents and children",
+        "You need sorted data with frequent inserts and searches (a balanced search tree)",
+        "You represent choices or categories that branch"
+      ],
+      "when_not_to_use": [
+        "Data is a simple list accessed by position (use an array)",
+        "You only look up values by key (a dict or set is usually simpler)",
+        "Items link to each other in loops or many directions (use a graph)"
+      ],
+      "examples": [
+        {
+          "title": "Print a folder tree",
+          "what_to_notice": "The folder structure is a tree. A function that calls itself for each child walks the whole tree.",
+          "code": "class Folder:\n    def __init__(self, name):\n        self.name = name\n        self.children = []\n\n    def add(self, child):\n        self.children.append(child)\n        return child\n\nroot = Folder(\"Projects\")\nschool = root.add(Folder(\"School\"))\nschool.add(Folder(\"Algorithms\"))\nschool.add(Folder(\"Databases\"))\ngames = root.add(Folder(\"Games\"))\ngames.add(Folder(\"Maze\"))\n\ndef show(folder, depth=0):\n    print(\"    \" * depth + folder.name)\n    for child in folder.children:\n        show(child, depth + 1)\n\nshow(root)\n",
+          "expected_output": "Projects\n    School\n        Algorithms\n        Databases\n    Games\n        Maze\n",
+          "output_explanation": [
+            {
+              "shows": "Projects",
+              "why": "show(root) prints the root at depth 0, so it has no indentation."
+            },
+            {
+              "shows": "    School",
+              "why": "Each recursive call passes depth + 1, and 4 spaces times depth gives the indentation."
+            },
+            {
+              "shows": "        Algorithms",
+              "why": "Algorithms is a child of School, so its depth is 2 and it gets 8 spaces."
+            },
+            {
+              "shows": "    Games",
+              "why": "After School and its children are finished, the loop moves on to the root's next child, Games."
+            }
+          ]
+        },
+        {
+          "title": "Total size of a folder",
+          "what_to_notice": "A folder's size is its own size plus the sizes of everything below it. Recursion fits trees naturally.",
+          "code": "tree = {\"name\": \"Projects\", \"size\": 0, \"children\": [\n    {\"name\": \"School\", \"size\": 0, \"children\": [\n        {\"name\": \"notes.txt\", \"size\": 4, \"children\": []},\n        {\"name\": \"slides.pdf\", \"size\": 20, \"children\": []},\n    ]},\n    {\"name\": \"Games\", \"size\": 0, \"children\": [\n        {\"name\": \"maze.py\", \"size\": 7, \"children\": []},\n    ]},\n]}\n\ndef total_size(node):\n    return node[\"size\"] + sum(total_size(c) for c in node[\"children\"])\n\nprint(f\"Projects: {total_size(tree)} KB\")\nfor child in tree[\"children\"]:\n    print(f\"  {child['name']}: {total_size(child)} KB\")\n",
+          "expected_output": "Projects: 31 KB\n  School: 24 KB\n  Games: 7 KB\n",
+          "output_explanation": [
+            {
+              "shows": "Projects: 31 KB",
+              "why": "total_size adds a node's own size to the sum of its children's totals: 24 + 7 = 31."
+            },
+            {
+              "shows": "  School: 24 KB",
+              "why": "School holds notes.txt (4) and slides.pdf (20), so 4 + 20 = 24."
+            },
+            {
+              "shows": "  Games: 7 KB",
+              "why": "Games holds only maze.py, which is 7 KB."
+            }
+          ]
+        },
+        {
+          "title": "Binary search tree: how few nodes a search visits",
+          "what_to_notice": "Smaller values go left and larger go right, so each step skips a whole side of the tree.",
+          "code": "class TreeNode:\n    def __init__(self, value):\n        self.value = value\n        self.left = None\n        self.right = None\n\ndef insert(node, value):\n    if node is None:\n        return TreeNode(value)\n    if value < node.value:\n        node.left = insert(node.left, value)\n    else:\n        node.right = insert(node.right, value)\n    return node\n\ndef search_path(node, value):\n    path = []\n    while node is not None:\n        path.append(node.value)\n        if value == node.value:\n            return path, True\n        node = node.left if value < node.value else node.right\n    return path, False\n\nroot = None\nvalues = [8, 3, 10, 1, 6, 14, 4, 7, 13]\nfor v in values:\n    root = insert(root, v)\n\nfor target in [7, 5]:\n    path, found = search_path(root, target)\n    steps = \" -> \".join(str(p) for p in path)\n    print(f\"Search {target}: {steps} | found: {found} | checked {len(path)} of {len(values)} nodes\")\n",
+          "expected_output": "Search 7: 8 -> 3 -> 6 -> 7 | found: True | checked 4 of 9 nodes\nSearch 5: 8 -> 3 -> 6 -> 4 | found: False | checked 4 of 9 nodes\n",
+          "output_explanation": [
+            {
+              "shows": "Search 7: 8 -> 3 -> 6 -> 7",
+              "why": "7 is smaller than 8, so go left to 3. 7 is larger than 3, so go right to 6. 7 is larger than 6, so go right to 7. Found."
+            },
+            {
+              "shows": "Search 5: 8 -> 3 -> 6 -> 4 | found: False",
+              "why": "5 goes left of 8, right of 3, left of 6 to reach 4, and then right of 4 is empty (None). The search ends with found False."
+            },
+            {
+              "shows": "checked 4 of 9 nodes",
+              "why": "Only 4 of the 9 nodes were looked at. Each comparison ruled out a whole side of the tree."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "Walk through every node",
+          "time": "O(n)"
+        },
+        {
+          "operation": "Search or insert in a balanced search tree",
+          "time": "O(log n)"
+        },
+        {
+          "operation": "Search or insert in a skewed search tree",
+          "time": "O(n)"
+        }
+      ],
+      "key_takeaways": [
+        "Use a tree when data has levels or a parent-child shape.",
+        "Recursion is the natural way to walk a tree.",
+        "A search tree is fast only when it stays balanced; inserting sorted values makes it a slow chain."
+      ],
+      "references": [
+        {
+          "title": "Open Data Structures",
+          "author": "Pat Morin",
+          "url": "https://opendatastructures.org",
+          "source_type": "book",
+          "license": "Open license (check site for terms)",
+          "location": "Chapter on binary trees, including binary search trees"
+        },
+        {
+          "title": "Introduction to Algorithms, 4th edition",
+          "author": "Cormen, Leiserson, Rivest, Stein",
+          "url": "https://mitpress.mit.edu/9780262367509/introduction-to-algorithms/",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "4th ed., §10.3, representing rooted trees; Ch. 12, binary search trees."
+        },
+        {
+          "title": "Algorithms, 4th edition",
+          "author": "Sedgewick and Wayne",
+          "url": "https://algs4.cs.princeton.edu",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "Searching chapter, binary search trees"
+        },
+        {
+          "title": "VisuAlgo",
+          "author": "Steven Halim and team",
+          "url": "https://visualgo.net",
+          "source_type": "reference site",
+          "license": "Cited only",
+          "location": "Binary search tree animation"
+        }
+      ],
+      "difficulty": "beginner",
+      "status": "final"
+    },
+    {
+      "topic_slug": "trees",
+      "order_no": 2,
+      "title": "Binary Trees and Traversals",
+      "summary": "Use a binary tree for two-way choices and learn the four ways to visit every node.",
+      "what_is_it": "A binary tree is a tree where each node has at most two children, called left and right. A traversal is a fixed plan for visiting every node exactly once.",
+      "analogy": "The game of twenty questions. Each yes or no answer sends you to one of two branches.",
+      "why_use_it": "Two-way choices appear everywhere, and binary trees are the base of search trees and heaps. Different traversal orders give you different results from the same tree.",
+      "where_used": [
+        "Calculators and compilers (expression trees)",
+        "Yes-or-no decision trees",
+        "Binary search trees and heaps",
+        "Data compression (Huffman coding)",
+        "Game move trees"
+      ],
+      "when_to_use": [
+        "Each step has two possible branches",
+        "You process a node before, between, or after its children",
+        "You need the base for search trees or heaps"
+      ],
+      "when_not_to_use": [
+        "Nodes have many children (use a general tree)",
+        "Your data is just a sequence (use an array)",
+        "Links loop back (use a graph)"
+      ],
+      "examples": [
+        {
+          "title": "Four ways to visit a tree",
+          "what_to_notice": "Preorder visits the node first, inorder in the middle, postorder last. Level-order goes row by row using a queue.",
+          "code": "from collections import deque\n\nclass TreeNode:\n    def __init__(self, value, left=None, right=None):\n        self.value, self.left, self.right = value, left, right\n\ndef preorder(n, out):\n    if n:\n        out.append(n.value); preorder(n.left, out); preorder(n.right, out)\n\ndef inorder(n, out):\n    if n:\n        inorder(n.left, out); out.append(n.value); inorder(n.right, out)\n\ndef postorder(n, out):\n    if n:\n        postorder(n.left, out); postorder(n.right, out); out.append(n.value)\n\ndef level_order(root):\n    out, q = [], deque([root])\n    while q:\n        n = q.popleft()\n        out.append(n.value)\n        if n.left: q.append(n.left)\n        if n.right: q.append(n.right)\n    return out\n\ntree = TreeNode(\"A\",\n    TreeNode(\"B\", TreeNode(\"D\"), TreeNode(\"E\")),\n    TreeNode(\"C\", None, TreeNode(\"F\")))\n\nfor name, fn in [(\"Preorder\", preorder), (\"Inorder\", inorder), (\"Postorder\", postorder)]:\n    out = []\n    fn(tree, out)\n    print(f\"{name:10}\", \" \".join(out))\nprint(\"Level-order\", \" \".join(level_order(tree)))\n",
+          "expected_output": "Preorder   A B D E C F\nInorder    D B E A C F\nPostorder  D E B F C A\nLevel-order A B C D E F\n",
+          "output_explanation": [
+            {
+              "shows": "Preorder   A B D E C F",
+              "why": "Preorder visits the node first: A, then the whole left subtree (B, D, E), then the right subtree (C, F)."
+            },
+            {
+              "shows": "Inorder    D B E A C F",
+              "why": "Inorder goes left, node, right: D, B, E, then A, then C, F. C has no left child, so C comes right before F."
+            },
+            {
+              "shows": "Postorder  D E B F C A",
+              "why": "Postorder visits the children before the node, so the root A comes last."
+            },
+            {
+              "shows": "Level-order A B C D E F",
+              "why": "level_order uses a deque. popleft() takes the front node and its children are appended to the back, so nodes come out row by row."
+            }
+          ]
+        },
+        {
+          "title": "An expression tree is a calculator",
+          "what_to_notice": "Numbers are leaves and operators are inner nodes. Postorder evaluates children first, then the operator.",
+          "code": "class TreeNode:\n    def __init__(self, value, left=None, right=None):\n        self.value, self.left, self.right = value, left, right\n\ndef evaluate(n):\n    if n.left is None and n.right is None:\n        return n.value\n    a, b = evaluate(n.left), evaluate(n.right)\n    if n.value == \"+\": return a + b\n    if n.value == \"-\": return a - b\n    return a * b\n\ndef show(n):\n    if n.left is None and n.right is None:\n        return str(n.value)\n    return \"(\" + show(n.left) + \" \" + n.value + \" \" + show(n.right) + \")\"\n\nexpr = TreeNode(\"*\", TreeNode(\"+\", TreeNode(3), TreeNode(4)), TreeNode(2))\nprint(\"Expression:\", show(expr))\nprint(\"Result:\", evaluate(expr))\n",
+          "expected_output": "Expression: ((3 + 4) * 2)\nResult: 14\n",
+          "output_explanation": [
+            {
+              "shows": "Expression: ((3 + 4) * 2)",
+              "why": "show() builds the text by joining the left side, the operator and the right side inside parentheses. Leaves are just numbers."
+            },
+            {
+              "shows": "Result: 14",
+              "why": "evaluate() calculates the children first: 3 + 4 = 7, and then 7 * 2 = 14."
+            }
+          ]
+        },
+        {
+          "title": "Count nodes, leaves, and height",
+          "what_to_notice": "Each answer is built from the answers for the left and right subtrees. This pattern solves most tree problems.",
+          "code": "class TreeNode:\n    def __init__(self, value, left=None, right=None):\n        self.value, self.left, self.right = value, left, right\n\ndef count_nodes(n):\n    return 0 if n is None else 1 + count_nodes(n.left) + count_nodes(n.right)\n\ndef count_leaves(n):\n    if n is None: return 0\n    if n.left is None and n.right is None: return 1\n    return count_leaves(n.left) + count_leaves(n.right)\n\ndef height(n):\n    if n is None: return -1\n    return 1 + max(height(n.left), height(n.right))\n\ntree = TreeNode(\"A\",\n    TreeNode(\"B\", TreeNode(\"D\"), TreeNode(\"E\")),\n    TreeNode(\"C\", None, TreeNode(\"F\")))\nprint(\"Nodes: \", count_nodes(tree))\nprint(\"Leaves:\", count_leaves(tree))\nprint(\"Height:\", height(tree))\n",
+          "expected_output": "Nodes:  6\nLeaves: 3\nHeight: 2\n",
+          "output_explanation": [
+            {
+              "shows": "Nodes:  6",
+              "why": "count_nodes adds 1 for the node itself plus the counts of the left and right subtrees: A, B, C, D, E and F."
+            },
+            {
+              "shows": "Leaves: 3",
+              "why": "Leaves have no children: D, E and F."
+            },
+            {
+              "shows": "Height: 2",
+              "why": "height() counts edges on the longest path. A to B to D has 2 edges. An empty tree returns -1, so a single leaf has height 0."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "Any traversal",
+          "time": "O(n)"
+        },
+        {
+          "operation": "Count nodes or compute height",
+          "time": "O(n)"
+        }
+      ],
+      "key_takeaways": [
+        "A binary tree has at most two children per node.",
+        "Preorder, inorder, postorder, and level-order each suit different jobs.",
+        "Solve tree problems by combining the answers from the left and right subtrees."
+      ],
+      "references": [
+        {
+          "title": "Open Data Structures",
+          "author": "Pat Morin",
+          "url": "https://opendatastructures.org",
+          "source_type": "book",
+          "license": "Open license (check site for terms)",
+          "location": "Chapter on binary trees, traversal section"
+        },
+        {
+          "title": "Introduction to Algorithms, 4th edition",
+          "author": "Cormen, Leiserson, Rivest, Stein",
+          "url": "https://mitpress.mit.edu/9780262367509/introduction-to-algorithms/",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "4th ed., Ch. 12, binary search trees and tree walks."
+        },
+        {
+          "title": "Algorithms, 4th edition",
+          "author": "Sedgewick and Wayne",
+          "url": "https://algs4.cs.princeton.edu",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "Searching chapter, binary search trees"
+        }
+      ],
+      "difficulty": "beginner",
+      "status": "final"
+    },
+    {
+      "topic_slug": "trees",
+      "order_no": 3,
+      "title": "Binary Search Trees: Sorted Data, Fast Lookups",
+      "summary": "Use a binary search tree to keep data sorted while adding and finding items quickly.",
+      "what_is_it": "A binary search tree (BST) is a binary tree with one rule: values in a node's left subtree are smaller, while values in its right subtree are larger or equal in the duplicate policy used in these examples.",
+      "analogy": "A guessing game where each answer says higher or lower. You always know which side to go to.",
+      "why_use_it": "A sorted array is slow to insert into, and a plain list is slow to search. A BST can insert and search in about O(log n) when it stays balanced, and it can list items in sorted order.",
+      "where_used": [
+        "Ordered maps and sets in programming languages (usually balanced variants)",
+        "Database indexes (a close relative called the B-tree)",
+        "Leaderboards that need ranges, such as scores from 40 to 60",
+        "Dictionary or contact apps that browse in sorted order"
+      ],
+      "when_to_use": [
+        "You need sorted order, inserts, and lookups together",
+        "You ask for ranges, minimum, or maximum",
+        "Data changes often"
+      ],
+      "when_not_to_use": [
+        "You only look up exact keys (a dict is simpler and faster)",
+        "Values arrive already sorted and the tree is not balanced (it becomes a slow chain)",
+        "The data is small and a list works fine"
+      ],
+      "examples": [
+        {
+          "title": "Inserting values and reading them back in order",
+          "what_to_notice": "An inorder walk of a BST always produces sorted values, however the values were inserted.",
+          "code": "class TreeNode:\n    def __init__(self, value):\n        self.value, self.left, self.right = value, None, None\n\ndef insert(n, value):\n    if n is None:\n        return TreeNode(value)\n    if value < n.value:\n        n.left = insert(n.left, value)\n    else:\n        n.right = insert(n.right, value)\n    return n\n\ndef inorder(n, out):\n    if n:\n        inorder(n.left, out); out.append(n.value); inorder(n.right, out)\n\nroot = None\nvalues = [50, 30, 70, 20, 40, 60, 80]\nfor v in values:\n    root = insert(root, v)\n\nout = []\ninorder(root, out)\nprint(\"Inserted:\", values)\nprint(\"Inorder: \", out)\n",
+          "expected_output": "Inserted: [50, 30, 70, 20, 40, 60, 80]\nInorder:  [20, 30, 40, 50, 60, 70, 80]\n",
+          "output_explanation": [
+            {
+              "shows": "Inserted: [50, 30, 70, 20, 40, 60, 80]",
+              "why": "This is the order we inserted the values. It is not sorted."
+            },
+            {
+              "shows": "Inorder:  [20, 30, 40, 50, 60, 70, 80]",
+              "why": "inorder visits left, node, right. Smaller values are always on the left, so the visiting order is sorted."
+            }
+          ]
+        },
+        {
+          "title": "Minimum, maximum, and a range query",
+          "what_to_notice": "The smallest value is far left and the largest is far right. A range query skips whole branches that cannot match.",
+          "code": "class TreeNode:\n    def __init__(self, value):\n        self.value, self.left, self.right = value, None, None\n\ndef insert(n, value):\n    if n is None:\n        return TreeNode(value)\n    if value < n.value:\n        n.left = insert(n.left, value)\n    else:\n        n.right = insert(n.right, value)\n    return n\n\ndef minimum(n):\n    while n.left:\n        n = n.left\n    return n.value\n\ndef maximum(n):\n    while n.right:\n        n = n.right\n    return n.value\n\ndef in_range(n, low, high, out):\n    if n is None:\n        return\n    if low < n.value:\n        in_range(n.left, low, high, out)\n    if low <= n.value <= high:\n        out.append(n.value)\n    if n.value < high:\n        in_range(n.right, low, high, out)\n\nroot = None\nfor v in [50, 30, 70, 20, 40, 60, 80]:\n    root = insert(root, v)\n\nprint(\"Minimum:\", minimum(root))\nprint(\"Maximum:\", maximum(root))\nfound = []\nin_range(root, 35, 65, found)\nprint(\"Between 35 and 65:\", found)\n",
+          "expected_output": "Minimum: 20\nMaximum: 80\nBetween 35 and 65: [40, 50, 60]\n",
+          "output_explanation": [
+            {
+              "shows": "Minimum: 20",
+              "why": "minimum() follows .left until there is no left child: 50 to 30 to 20."
+            },
+            {
+              "shows": "Maximum: 80",
+              "why": "maximum() follows .right: 50 to 70 to 80."
+            },
+            {
+              "shows": "Between 35 and 65: [40, 50, 60]",
+              "why": "in_range only walks into a side that could hold values in the range, so it never visits 20 or 80. The values 40, 50 and 60 are the ones inside 35 to 65."
+            }
+          ]
+        },
+        {
+          "title": "Balanced versus lopsided",
+          "what_to_notice": "The same 15 values give a tall chain when inserted in order and a short tree when inserted in a balanced order. Height decides speed.",
+          "code": "class TreeNode:\n    def __init__(self, value):\n        self.value, self.left, self.right = value, None, None\n\ndef insert(n, value):\n    if n is None:\n        return TreeNode(value)\n    if value < n.value:\n        n.left = insert(n.left, value)\n    else:\n        n.right = insert(n.right, value)\n    return n\n\ndef height(n):\n    return -1 if n is None else 1 + max(height(n.left), height(n.right))\n\ndef build(values):\n    root = None\n    for v in values:\n        root = insert(root, v)\n    return root\n\nsorted_order = list(range(1, 16))\nbalanced_order = [8, 4, 12, 2, 6, 10, 14, 1, 3, 5, 7, 9, 11, 13, 15]\nprint(\"Inserted in sorted order -> height:\", height(build(sorted_order)))\nprint(\"Inserted in balanced order -> height:\", height(build(balanced_order)))\n",
+          "expected_output": "Inserted in sorted order -> height: 14\nInserted in balanced order -> height: 3\n",
+          "output_explanation": [
+            {
+              "shows": "height: 14",
+              "why": "Inserting 1, 2, 3, ... in order sends every new value to the right, building a chain of 15 nodes with height 14. Searching it is like searching a linked list."
+            },
+            {
+              "shows": "height: 3",
+              "why": "The balanced order puts the middle value first, so the tree fills level by level. 15 nodes fit in 4 levels (height 3), so a search needs at most 4 checks."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "Search or insert (balanced)",
+          "time": "O(log n)"
+        },
+        {
+          "operation": "Search or insert (lopsided chain)",
+          "time": "O(n)"
+        },
+        {
+          "operation": "List all values in order",
+          "time": "O(n)"
+        }
+      ],
+      "key_takeaways": [
+        "Smaller goes left, larger goes right.",
+        "An inorder walk gives sorted output.",
+        "Speed depends on balance; sorted inserts without balancing make a slow chain."
+      ],
+      "references": [
+        {
+          "title": "Introduction to Algorithms, 4th edition",
+          "author": "Cormen, Leiserson, Rivest, Stein",
+          "url": "https://mitpress.mit.edu/9780262367509/introduction-to-algorithms/",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "4th ed., Ch. 12, binary search trees."
+        },
+        {
+          "title": "Open Data Structures",
+          "author": "Pat Morin",
+          "url": "https://opendatastructures.org",
+          "source_type": "book",
+          "license": "Open license (check site for terms)",
+          "location": "Chapter on binary trees, binary search tree section"
+        },
+        {
+          "title": "Algorithms, 4th edition",
+          "author": "Sedgewick and Wayne",
+          "url": "https://algs4.cs.princeton.edu",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "Searching chapter, binary search trees"
+        },
+        {
+          "title": "VisuAlgo",
+          "author": "Steven Halim and team",
+          "url": "https://visualgo.net",
+          "source_type": "reference site",
+          "license": "Cited only",
+          "location": "Binary search tree animation"
+        }
+      ],
+      "difficulty": "beginner",
+      "status": "final"
+    },
+    {
+      "topic_slug": "searching-sorting",
+      "order_no": 1,
+      "title": "Searching: Find What You Need Fast",
+      "summary": "Choose between linear search, binary search, and set lookups depending on your data.",
+      "what_is_it": "Searching means finding where an item is in a collection, or whether it is there at all. Linear search checks items one by one. Binary search jumps to the middle of a sorted list and discards half each time.",
+      "analogy": "Finding a name in a phone book. You do not read from page one; you open near the middle and decide which half to keep.",
+      "why_use_it": "Searching happens constantly, and the method you pick decides whether it takes a blink or a long wait. On one million items, binary search needs about 20 checks and linear search may need a million.",
+      "where_used": [
+        "Finding a contact in your phone",
+        "Looking up a word in a dictionary",
+        "Finding a product in an online shop",
+        "Locating the commit that broke a program (binary search through history)",
+        "Number guessing games"
+      ],
+      "when_to_use": [
+        "Linear search: small or unsorted data, or you search only once",
+        "Binary search: sorted data that you search many times",
+        "A set or dict: you look up items by value or key again and again"
+      ],
+      "when_not_to_use": [
+        "Do not use binary search on unsorted data; it gives wrong answers",
+        "Do not sort a big list just to search it once; a linear search is cheaper",
+        "Do not use linear search on a huge list you query repeatedly"
+      ],
+      "examples": [
+        {
+          "title": "Linear search: count the checks",
+          "what_to_notice": "Searching for a missing value takes a check for every item.",
+          "code": "def linear_search(items, target):\n    checks = 0\n    for i, x in enumerate(items):\n        checks += 1\n        if x == target:\n            return i, checks\n    return -1, checks\n\nitems = list(range(0, 2000, 2))\nfor target in [500, 1998, 7]:\n    index, checks = linear_search(items, target)\n    print(f\"Looking for {target}: index {index}, {checks} checks\")\n",
+          "expected_output": "Looking for 500: index 250, 251 checks\nLooking for 1998: index 999, 1000 checks\nLooking for 7: index -1, 1000 checks\n",
+          "output_explanation": [
+            {
+              "shows": "Looking for 500: index 250, 251 checks",
+              "why": "The list holds even numbers, so 500 is at index 250. enumerate counts every check and we stop at the match, which is 251 checks."
+            },
+            {
+              "shows": "Looking for 1998: index 999, 1000 checks",
+              "why": "1998 is the last item, so every item was checked."
+            },
+            {
+              "shows": "Looking for 7: index -1, 1000 checks",
+              "why": "7 is odd, so it is not in the list. All 1000 items are checked before the function returns -1."
+            }
+          ]
+        },
+        {
+          "title": "Binary search: the same data, far fewer checks",
+          "what_to_notice": "Each check cuts the remaining items in half. The list must be sorted.",
+          "code": "def binary_search(a, target):\n    low, high = 0, len(a) - 1\n    checks = 0\n    while low <= high:\n        mid = (low + high) // 2\n        checks += 1\n        if a[mid] == target:\n            return mid, checks\n        elif a[mid] < target:\n            low = mid + 1\n        else:\n            high = mid - 1\n    return -1, checks\n\nitems = list(range(0, 2000, 2))\nfor target in [500, 1998, 7]:\n    index, checks = binary_search(items, target)\n    print(f\"Looking for {target}: index {index}, {checks} checks\")\n",
+          "expected_output": "Looking for 500: index 250, 9 checks\nLooking for 1998: index 999, 10 checks\nLooking for 7: index -1, 10 checks\n",
+          "output_explanation": [
+            {
+              "shows": "Looking for 500: index 250, 9 checks",
+              "why": "Each check halves the range, so 9 checks are enough instead of 251."
+            },
+            {
+              "shows": "Looking for 1998: index 999, 10 checks",
+              "why": "Even the last item needs only 10 checks, because log2(1000) is about 10."
+            },
+            {
+              "shows": "Looking for 7: index -1, 10 checks",
+              "why": "A missing value also takes about 10 checks, compared with 1000 for linear search."
+            }
+          ]
+        },
+        {
+          "title": "Guess my number: binary search as a game",
+          "what_to_notice": "Always guess the middle. The range shrinks fast, so any number from 1 to 100 takes at most 7 guesses.",
+          "code": "secret = 73\nlow, high = 1, 100\nguesses = 0\nwhile True:\n    guess = (low + high) // 2\n    guesses += 1\n    if guess == secret:\n        print(f\"Found {secret} in {guesses} guesses\")\n        break\n    elif guess < secret:\n        print(f\"Guess {guess}: too low\")\n        low = guess + 1\n    else:\n        print(f\"Guess {guess}: too high\")\n        high = guess - 1\n",
+          "expected_output": "Guess 50: too low\nGuess 75: too high\nGuess 62: too low\nGuess 68: too low\nGuess 71: too low\nFound 73 in 6 guesses\n",
+          "output_explanation": [
+            {
+              "shows": "Guess 50: too low",
+              "why": "(1 + 100) // 2 = 50. 50 is below 73, so low becomes 51."
+            },
+            {
+              "shows": "Guess 75: too high",
+              "why": "(51 + 100) // 2 = 75, which is above 73, so high becomes 74."
+            },
+            {
+              "shows": "Found 73 in 6 guesses",
+              "why": "The range keeps shrinking (51-74, then 63-74, 69-74 and 72-74) until the middle is 73. For 1 to 100, at most 7 guesses are ever needed."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "Linear search",
+          "time": "O(n)"
+        },
+        {
+          "operation": "Binary search (sorted data)",
+          "time": "O(log n)"
+        },
+        {
+          "operation": "Lookup in a set or dict",
+          "time": "O(1) on average"
+        }
+      ],
+      "key_takeaways": [
+        "Binary search needs sorted data and is hugely faster on big lists.",
+        "For repeated lookups by value, a set or dict is usually the best choice.",
+        "Pick the method from how your data is stored and how often you search."
+      ],
+      "references": [
+        {
+          "title": "Algorithms, 4th edition",
+          "author": "Sedgewick and Wayne",
+          "url": "https://algs4.cs.princeton.edu",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "Fundamentals chapter, binary search"
+        },
+        {
+          "title": "Introduction to Algorithms, 4th edition",
+          "author": "Cormen, Leiserson, Rivest, Stein",
+          "url": "https://mitpress.mit.edu/9780262367509/introduction-to-algorithms/",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "4th ed., Ch. 2, getting started and binary search."
+        },
+        {
+          "title": "Python documentation",
+          "author": "Python Software Foundation",
+          "url": "https://docs.python.org/3/",
+          "source_type": "documentation",
+          "license": "Cited only",
+          "location": "Standard library documentation for the bisect module"
+        }
+      ],
+      "difficulty": "beginner",
+      "status": "final"
+    },
+    {
+      "topic_slug": "searching-sorting",
+      "order_no": 2,
+      "title": "Hash Lookups: Python set and dict",
+      "summary": "Use a set or dict when you look things up by value or key again and again.",
+      "what_is_it": "A hash table turns a key into a spot where the value is stored, so Python can jump straight to it. Python's set stores unique items, and dict stores key-value pairs.",
+      "analogy": "A coat check. You hand over a ticket and they go straight to your coat without checking every hanger.",
+      "why_use_it": "Looking something up takes about one step, no matter how many items there are. Lists need to check item after item.",
+      "where_used": [
+        "Checking whether a username is taken",
+        "Counting how often words appear",
+        "Caches that remember earlier results",
+        "Removing duplicates",
+        "Symbol tables in compilers",
+        "Database hash indexes"
+      ],
+      "when_to_use": [
+        "You look up by exact value or key many times",
+        "You count or group things",
+        "You need to remove duplicates or test membership"
+      ],
+      "when_not_to_use": [
+        "You need items in sorted order or ranges (use sorted data with binary search, or a search tree)",
+        "You need the nearest value rather than an exact match",
+        "Keys cannot be hashed, such as lists"
+      ],
+      "examples": [
+        {
+          "title": "Is the username taken?",
+          "what_to_notice": "A set answers yes or no in about one step. Adding a duplicate does nothing.",
+          "code": "taken = {\"ana\", \"ben\", \"cho\"}\n\nfor name in [\"ana\", \"dev\", \"Cho\".lower()]:\n    if name in taken:\n        print(name, \"is already taken\")\n    else:\n        print(name, \"is available\")\n        taken.add(name)\n\ntaken.add(\"dev\")\nprint(\"Total usernames:\", len(taken))\n",
+          "expected_output": "ana is already taken\ndev is available\ncho is already taken\nTotal usernames: 4\n",
+          "output_explanation": [
+            {
+              "shows": "ana is already taken",
+              "why": "name in taken checks the set in about one step, and ana is in the set."
+            },
+            {
+              "shows": "dev is available",
+              "why": "dev is not in the set, so it is available, and taken.add(name) stores it."
+            },
+            {
+              "shows": "cho is already taken",
+              "why": "The lower() method turned 'Cho' into 'cho', which matches the stored name."
+            },
+            {
+              "shows": "Total usernames: 4",
+              "why": "The set holds ana, ben, cho and dev. The extra taken.add('dev') did nothing, because a set ignores duplicates."
+            }
+          ]
+        },
+        {
+          "title": "Count words with a dict",
+          "what_to_notice": "A dict maps each word to its count. Each lookup and update takes about one step.",
+          "code": "text = \"the cat saw the dog and the cat ran\"\ncounts = {}\nfor word in text.split():\n    counts[word] = counts.get(word, 0) + 1\n\nfor word, c in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])):\n    print(word, c)\n",
+          "expected_output": "the 3\ncat 2\nand 1\ndog 1\nran 1\nsaw 1\n",
+          "output_explanation": [
+            {
+              "shows": "the 3",
+              "why": "counts.get(word, 0) + 1 reads the old count (0 if the word is new) and adds 1. The word 'the' appears 3 times."
+            },
+            {
+              "shows": "cat 2",
+              "why": "'cat' appears twice."
+            },
+            {
+              "shows": "and 1",
+              "why": "Words with the same count are sorted alphabetically, because the sort key is (-count, word): biggest count first, then A to Z."
+            }
+          ]
+        },
+        {
+          "title": "Find two numbers that add up to a target",
+          "what_to_notice": "Nested loops check pairs. A dict remembers numbers seen so far and finds the partner in one lookup.",
+          "code": "nums = [10, 20, 30, 40, 50, 5, 4]\ntarget = 9\n\nnested_checks = 0\nfound_nested = None\nfor i in range(len(nums)):\n    for j in range(i + 1, len(nums)):\n        nested_checks += 1\n        if nums[i] + nums[j] == target:\n            found_nested = (nums[i], nums[j])\n            break\n    if found_nested:\n        break\n\nseen = {}\nlookups = 0\nfound_dict = None\nfor x in nums:\n    lookups += 1\n    if target - x in seen:\n        found_dict = (target - x, x)\n        break\n    seen[x] = True\n\nprint(\"Nested loops:\", found_nested, \"after\", nested_checks, \"checks\")\nprint(\"Dict lookups:\", found_dict, \"after\", lookups, \"lookups\")\n",
+          "expected_output": "Nested loops: (5, 4) after 21 checks\nDict lookups: (5, 4) after 7 lookups\n",
+          "output_explanation": [
+            {
+              "shows": "Nested loops: (5, 4) after 21 checks",
+              "why": "The nested loops test pair after pair until 5 + 4 = 9. That pair is at the end, so 21 pairs were checked."
+            },
+            {
+              "shows": "Dict lookups: (5, 4) after 7 lookups",
+              "why": "The dict approach looks at each number once and asks whether target - x was already seen. At x = 4 the partner 5 is in seen, so it stops after 7 lookups."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "Lookup, add, or remove by key",
+          "time": "O(1) on average"
+        },
+        {
+          "operation": "Worst case (many collisions)",
+          "time": "O(n)"
+        },
+        {
+          "operation": "Memory",
+          "time": "Extra space for the table"
+        }
+      ],
+      "key_takeaways": [
+        "For repeated lookups by value or key, use a set or dict.",
+        "Hash tables do not keep sorted order.",
+        "They trade extra memory for very fast lookups."
+      ],
+      "references": [
+        {
+          "title": "Python documentation",
+          "author": "Python Software Foundation",
+          "url": "https://docs.python.org/3/",
+          "source_type": "documentation",
+          "license": "Cited only",
+          "location": "Built-in types, set types and mapping types"
+        },
+        {
+          "title": "Open Data Structures",
+          "author": "Pat Morin",
+          "url": "https://opendatastructures.org",
+          "source_type": "book",
+          "license": "Open license (check site for terms)",
+          "location": "Chapter on hash tables"
+        },
+        {
+          "title": "Introduction to Algorithms, 4th edition",
+          "author": "Cormen, Leiserson, Rivest, Stein",
+          "url": "https://mitpress.mit.edu/9780262367509/introduction-to-algorithms/",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "4th ed., Ch. 11, hash tables."
+        },
+        {
+          "title": "TimeComplexity (Python Wiki)",
+          "author": "Python community",
+          "url": "https://wiki.python.org/moin/TimeComplexity",
+          "source_type": "documentation",
+          "license": "Cited only",
+          "location": "Dict and set operations tables"
+        }
+      ],
+      "difficulty": "beginner",
+      "status": "final"
+    },
+    {
+      "topic_slug": "searching-sorting",
+      "order_no": 3,
+      "title": "Sorting: Put Things in Order",
+      "summary": "Learn why sorting matters and how to choose between simple sorts, merge sort, and Python's built-in sorted().",
+      "what_is_it": "Sorting arranges items in order, such as smallest to largest or A to Z. Simple sorts like bubble sort and insertion sort compare and swap neighbors. Merge sort splits the list, sorts the halves, and merges them.",
+      "analogy": "Sorting playing cards in your hand: pick up one card at a time and slide it into the right place.",
+      "why_use_it": "Sorted data is easier to read, compare, and group. It also unlocks binary search, which is much faster than checking every item.",
+      "where_used": [
+        "Leaderboards and rankings",
+        "Products sorted by price or rating",
+        "Contacts in alphabetical order",
+        "Calendar events by time",
+        "Database ORDER BY queries",
+        "Preparing data for binary search"
+      ],
+      "when_to_use": [
+        "Insertion sort: small lists or lists that are almost sorted",
+        "Bubble sort: mainly for learning, because it is easy to follow",
+        "Merge sort: large lists, or when you need a guaranteed O(n log n) time",
+        "Python's sorted(): almost always, in real programs"
+      ],
+      "when_not_to_use": [
+        "Do not sort if you only need the smallest or largest item (use min or max)",
+        "Do not sort a big list just to search it once",
+        "Avoid bubble sort for large lists, because it is slow"
+      ],
+      "examples": [
+        {
+          "title": "A leaderboard with sorted()",
+          "what_to_notice": "sorted() with key and reverse does the work. Ben and Dev tie, and they keep their original order (the sort is stable).",
+          "code": "players = [(\"Ana\", 120), (\"Ben\", 95), (\"Cho\", 140), (\"Dev\", 95)]\nranked = sorted(players, key=lambda p: p[1], reverse=True)\nfor rank, (name, score) in enumerate(ranked, start=1):\n    print(rank, name, score)\n",
+          "expected_output": "1 Cho 140\n2 Ana 120\n3 Ben 95\n4 Dev 95\n",
+          "output_explanation": [
+            {
+              "shows": "1 Cho 140",
+              "why": "sorted(players, key=lambda p: p[1], reverse=True) sorts by the score (the second value) from highest to lowest. enumerate(..., start=1) numbers the ranks from 1."
+            },
+            {
+              "shows": "3 Ben 95",
+              "why": "Ben and Dev tie at 95. The sort is stable, so they keep their original order and Ben stays first."
+            }
+          ]
+        },
+        {
+          "title": "Bubble sort, pass by pass",
+          "what_to_notice": "After each pass the largest remaining value has moved to its final place at the end.",
+          "code": "def bubble_sort_verbose(a):\n    a = a[:]\n    n = len(a)\n    for i in range(n - 1):\n        swapped = False\n        for j in range(n - 1 - i):\n            if a[j] > a[j + 1]:\n                a[j], a[j + 1] = a[j + 1], a[j]\n                swapped = True\n        print(f\"After pass {i + 1}:\", a)\n        if not swapped:\n            break\n    return a\n\nprint(\"Start:\", [5, 1, 4, 2, 8])\nbubble_sort_verbose([5, 1, 4, 2, 8])\n",
+          "expected_output": "Start: [5, 1, 4, 2, 8]\nAfter pass 1: [1, 4, 2, 5, 8]\nAfter pass 2: [1, 2, 4, 5, 8]\nAfter pass 3: [1, 2, 4, 5, 8]\n",
+          "output_explanation": [
+            {
+              "shows": "Start: [5, 1, 4, 2, 8]",
+              "why": "The list before sorting."
+            },
+            {
+              "shows": "After pass 1: [1, 4, 2, 5, 8]",
+              "why": "Pass 1 compares neighbors and swaps pairs that are out of order. 5 bubbles to the right until it meets 8."
+            },
+            {
+              "shows": "After pass 2: [1, 2, 4, 5, 8]",
+              "why": "Pass 2 puts 2 before 4."
+            },
+            {
+              "shows": "After pass 3: [1, 2, 4, 5, 8]",
+              "why": "Pass 3 makes no swaps, so swapped stays False and the loop stops early. That early stop is why an already sorted list takes only O(n)."
+            }
+          ]
+        },
+        {
+          "title": "Best case versus worst case",
+          "what_to_notice": "Insertion sort on sorted data needs about one check per item. On reversed data it needs far more, and the gap grows as the list grows.",
+          "code": "def insertion_sort_count(a):\n    a = a[:]\n    checks = 0\n    for i in range(1, len(a)):\n        key = a[i]\n        j = i - 1\n        while j >= 0:\n            checks += 1\n            if a[j] > key:\n                a[j + 1] = a[j]\n                j -= 1\n            else:\n                break\n        a[j + 1] = key\n    return a, checks\n\nfor n in [10, 100]:\n    _, best = insertion_sort_count(list(range(n)))\n    _, worst = insertion_sort_count(list(range(n, 0, -1)))\n    print(f\"n = {n}: already sorted -> {best} checks, reversed -> {worst} checks\")\n",
+          "expected_output": "n = 10: already sorted -> 9 checks, reversed -> 45 checks\nn = 100: already sorted -> 99 checks, reversed -> 4950 checks\n",
+          "output_explanation": [
+            {
+              "shows": "n = 10: already sorted -> 9 checks",
+              "why": "Each item is compared once with the item before it and stays in place: n - 1 = 9 checks."
+            },
+            {
+              "shows": "reversed -> 45 checks",
+              "why": "Each item must be compared with everything before it: 1 + 2 + ... + 9 = 45."
+            },
+            {
+              "shows": "n = 100: already sorted -> 99 checks, reversed -> 4950 checks",
+              "why": "The sorted case grew about 10 times, but the reversed case grew about 110 times (45 to 4950). That is O(n squared) growth."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "Bubble sort",
+          "time": "O(n²) worst, O(n) best with early stop"
+        },
+        {
+          "operation": "Insertion sort",
+          "time": "O(n²) worst, O(n) best"
+        },
+        {
+          "operation": "Merge sort",
+          "time": "O(n log n) in every case"
+        },
+        {
+          "operation": "Python sorted()",
+          "time": "O(n log n)"
+        }
+      ],
+      "key_takeaways": [
+        "In real code, use sorted() or list.sort().",
+        "Simple sorts are slow on big lists; they teach the idea.",
+        "Sort first only when you will search or compare many times."
+      ],
+      "references": [
+        {
+          "title": "Introduction to Algorithms, 4th edition",
+          "author": "Cormen, Leiserson, Rivest, Stein",
+          "url": "https://mitpress.mit.edu/9780262367509/introduction-to-algorithms/",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "4th ed., Ch. 2, insertion sort and merge sort."
+        },
+        {
+          "title": "Algorithms, 4th edition",
+          "author": "Sedgewick and Wayne",
+          "url": "https://algs4.cs.princeton.edu",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "Sorting chapter, elementary sorts and mergesort"
+        },
+        {
+          "title": "Python documentation",
+          "author": "Python Software Foundation",
+          "url": "https://docs.python.org/3/",
+          "source_type": "documentation",
+          "license": "Cited only",
+          "location": "Sorting HOW TO guide"
+        },
+        {
+          "title": "VisuAlgo",
+          "author": "Steven Halim and team",
+          "url": "https://visualgo.net",
+          "source_type": "reference site",
+          "license": "Cited only",
+          "location": "Sorting animation"
+        }
+      ],
+      "difficulty": "beginner",
+      "status": "final"
+    },
+    {
+      "topic_slug": "searching-sorting",
+      "order_no": 4,
+      "title": "Selection Sort: Pick the Smallest Each Time",
+      "summary": "Learn a sort that makes very few swaps, and see its limits.",
+      "what_is_it": "Selection sort finds the smallest item in the unsorted part and swaps it into the next place at the front. It repeats until the whole list is sorted.",
+      "analogy": "Lining up students by height. Each time you pick the shortest remaining student and send them to the front of the line.",
+      "why_use_it": "It is easy to understand and it makes at most n - 1 swaps, which matters when moving or writing an item is expensive.",
+      "where_used": [
+        "Teaching sorting basics",
+        "Tiny lists",
+        "Situations where writing data is costly, such as some flash memory"
+      ],
+      "when_to_use": [
+        "The list is small",
+        "Swaps are costly and comparisons are cheap",
+        "You are learning how sorting works"
+      ],
+      "when_not_to_use": [
+        "The list is large, because it always takes O(n²) comparisons, even for sorted data",
+        "You need a stable sort (equal items may change order)",
+        "Python's sorted() is available, which is almost always better"
+      ],
+      "examples": [
+        {
+          "title": "Trace each pass",
+          "what_to_notice": "Each pass finds the minimum of the unsorted part and moves it into place.",
+          "code": "def selection_sort_verbose(a):\n    a = a[:]\n    for i in range(len(a) - 1):\n        m = i\n        for j in range(i + 1, len(a)):\n            if a[j] < a[m]:\n                m = j\n        a[i], a[m] = a[m], a[i]\n        print(f\"Pass {i + 1}: smallest was {a[i]}, list is now {a}\")\n    return a\n\nprint(\"Start:\", [29, 10, 14, 37, 13])\nselection_sort_verbose([29, 10, 14, 37, 13])\n",
+          "expected_output": "Start: [29, 10, 14, 37, 13]\nPass 1: smallest was 10, list is now [10, 29, 14, 37, 13]\nPass 2: smallest was 13, list is now [10, 13, 14, 37, 29]\nPass 3: smallest was 14, list is now [10, 13, 14, 37, 29]\nPass 4: smallest was 29, list is now [10, 13, 14, 29, 37]\n",
+          "output_explanation": [
+            {
+              "shows": "Pass 1: smallest was 10, list is now [10, 29, 14, 37, 13]",
+              "why": "The inner loop scanned the whole list and found 10. It was then swapped with the first item, 29."
+            },
+            {
+              "shows": "Pass 2: smallest was 13, list is now [10, 13, 14, 37, 29]",
+              "why": "Now only the part after index 0 is scanned. 13 is the smallest, and it swaps with 29."
+            },
+            {
+              "shows": "Pass 3: smallest was 14, list is now [10, 13, 14, 37, 29]",
+              "why": "14 is already in the right place, so the swap changes nothing."
+            },
+            {
+              "shows": "Pass 4: smallest was 29, list is now [10, 13, 14, 29, 37]",
+              "why": "The last pass puts 29 before 37. The sorted part grew by one item each pass."
+            }
+          ]
+        },
+        {
+          "title": "Fewer swaps than bubble sort",
+          "what_to_notice": "Both sort the same reversed list. Selection sort makes far fewer swaps.",
+          "code": "def bubble_swaps(a):\n    a = a[:]\n    swaps = 0\n    for i in range(len(a) - 1):\n        for j in range(len(a) - 1 - i):\n            if a[j] > a[j + 1]:\n                a[j], a[j + 1] = a[j + 1], a[j]\n                swaps += 1\n    return swaps\n\ndef selection_swaps(a):\n    a = a[:]\n    swaps = 0\n    for i in range(len(a) - 1):\n        m = i\n        for j in range(i + 1, len(a)):\n            if a[j] < a[m]:\n                m = j\n        if m != i:\n            a[i], a[m] = a[m], a[i]\n            swaps += 1\n    return swaps\n\ndata = list(range(10, 0, -1))\nprint(\"Bubble sort swaps:   \", bubble_swaps(data))\nprint(\"Selection sort swaps:\", selection_swaps(data))\n",
+          "expected_output": "Bubble sort swaps:    45\nSelection sort swaps: 5\n",
+          "output_explanation": [
+            {
+              "shows": "Bubble sort swaps:    45",
+              "why": "A reversed list of 10 items has 45 pairs out of order, and bubble sort fixes one pair per swap, so it makes 45 swaps."
+            },
+            {
+              "shows": "Selection sort swaps: 5",
+              "why": "Selection sort swaps at most once per pass. On the reversed list it only needs to swap 10 with 1, 9 with 2, and so on, which is 5 swaps."
+            }
+          ]
+        },
+        {
+          "title": "Selection sort is not stable",
+          "what_to_notice": "The two 2s start as a then b. After sorting, b comes before a, so equal items changed order.",
+          "code": "items = [(2, \"a\"), (2, \"b\"), (1, \"c\")]\na = items[:]\nfor i in range(len(a) - 1):\n    m = i\n    for j in range(i + 1, len(a)):\n        if a[j][0] < a[m][0]:\n            m = j\n    a[i], a[m] = a[m], a[i]\n\nprint(\"Before:\", items)\nprint(\"After: \", a)\n",
+          "expected_output": "Before: [(2, 'a'), (2, 'b'), (1, 'c')]\nAfter:  [(1, 'c'), (2, 'b'), (2, 'a')]\n",
+          "output_explanation": [
+            {
+              "shows": "Before: [(2, 'a'), (2, 'b'), (1, 'c')]",
+              "why": "Two items have the value 2, labeled a and b in that order."
+            },
+            {
+              "shows": "After:  [(1, 'c'), (2, 'b'), (2, 'a')]",
+              "why": "In pass 1 the smallest item (1, 'c') is swapped with the first item (2, 'a'), so a jumps behind b. Equal items changed order, so the sort is not stable."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "Comparisons (all cases)",
+          "time": "O(n²)"
+        },
+        {
+          "operation": "Swaps",
+          "time": "At most n - 1"
+        },
+        {
+          "operation": "Extra memory",
+          "time": "O(1)"
+        }
+      ],
+      "key_takeaways": [
+        "It always takes O(n²) comparisons.",
+        "It makes very few swaps.",
+        "It is not stable, and it is for learning and tiny lists."
+      ],
+      "references": [
+        {
+          "title": "Introduction to Algorithms, 4th edition",
+          "author": "Cormen, Leiserson, Rivest, Stein",
+          "url": "https://mitpress.mit.edu/9780262367509/introduction-to-algorithms/",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "4th ed., Ch. 2, sorting exercises; selection sort is not a main chapter algorithm."
+        },
+        {
+          "title": "Algorithms, 4th edition",
+          "author": "Sedgewick and Wayne",
+          "url": "https://algs4.cs.princeton.edu",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "Sorting chapter, selection sort"
+        },
+        {
+          "title": "VisuAlgo",
+          "author": "Steven Halim and team",
+          "url": "https://visualgo.net",
+          "source_type": "reference site",
+          "license": "Cited only",
+          "location": "Sorting animation"
+        }
+      ],
+      "difficulty": "beginner",
+      "status": "final"
+    },
+    {
+      "topic_slug": "searching-sorting",
+      "order_no": 5,
+      "difficulty": "intermediate",
+      "title": "Merge Sort: Divide and Conquer",
+      "summary": "Learn the sort that stays fast on big lists by splitting, sorting halves, and merging them.",
+      "what_is_it": "Merge sort splits the list in half, sorts each half the same way, and then merges the two sorted halves into one sorted list. This is called divide and conquer.",
+      "analogy": "Two sorted piles of exam papers. To merge them, repeatedly take the smaller of the two top papers.",
+      "why_use_it": "It takes O(n log n) time on any input and is stable. That is much faster than simple sorts on large lists.",
+      "where_used": [
+        "Sorting very large files that do not fit in memory (external sorting)",
+        "Sorting linked lists",
+        "Python's built-in sort, which uses Timsort, a method that builds on merge sort ideas",
+        "Counting problems that combine sorting with merging"
+      ],
+      "when_to_use": [
+        "The list is large",
+        "You need guaranteed speed in the worst case",
+        "You need a stable sort",
+        "Data is read in chunks from disk or a linked list"
+      ],
+      "when_not_to_use": [
+        "The list is tiny (simple sorts have less overhead)",
+        "Memory is tight, since it needs O(n) extra space",
+        "You can just call sorted()"
+      ],
+      "examples": [
+        {
+          "title": "Merging two sorted lists",
+          "what_to_notice": "Compare the front items of both lists and take the smaller one each time.",
+          "code": "def merge(left, right):\n    result, i, j = [], 0, 0\n    while i < len(left) and j < len(right):\n        if left[i] <= right[j]:\n            print(f\"  take {left[i]} from left\")\n            result.append(left[i])\n            i += 1\n        else:\n            print(f\"  take {right[j]} from right\")\n            result.append(right[j])\n            j += 1\n    result.extend(left[i:])\n    result.extend(right[j:])\n    return result\n\nprint(\"Merging [1, 4, 7] and [2, 3, 9]:\")\nprint(\"Result:\", merge([1, 4, 7], [2, 3, 9]))\n",
+          "expected_output": "Merging [1, 4, 7] and [2, 3, 9]:\n  take 1 from left\n  take 2 from right\n  take 3 from right\n  take 4 from left\n  take 7 from left\nResult: [1, 2, 3, 4, 7, 9]\n",
+          "output_explanation": [
+            {
+              "shows": "take 1 from left",
+              "why": "merge compares the front items 1 and 2 and takes the smaller one."
+            },
+            {
+              "shows": "take 2 from right",
+              "why": "Now the fronts are 4 and 2, and 2 is smaller."
+            },
+            {
+              "shows": "take 7 from left",
+              "why": "After 7, the left list is empty, so extend() adds the remaining 9 without another comparison."
+            },
+            {
+              "shows": "Result: [1, 2, 3, 4, 7, 9]",
+              "why": "The merged list is sorted because each step took the smallest front item."
+            }
+          ]
+        },
+        {
+          "title": "Watch the splits and merges",
+          "what_to_notice": "The list splits down to single items, then merges back up. Indentation shows how deep we are.",
+          "code": "def merge(left, right):\n    result, i, j = [], 0, 0\n    while i < len(left) and j < len(right):\n        if left[i] <= right[j]:\n            result.append(left[i]); i += 1\n        else:\n            result.append(right[j]); j += 1\n    return result + left[i:] + right[j:]\n\ndef merge_sort(a, depth=0):\n    pad = \"  \" * depth\n    print(f\"{pad}split {a}\")\n    if len(a) <= 1:\n        return a\n    mid = len(a) // 2\n    left = merge_sort(a[:mid], depth + 1)\n    right = merge_sort(a[mid:], depth + 1)\n    merged = merge(left, right)\n    print(f\"{pad}merge -> {merged}\")\n    return merged\n\nmerge_sort([5, 2, 8, 1])\n",
+          "expected_output": "split [5, 2, 8, 1]\n  split [5, 2]\n    split [5]\n    split [2]\n  merge -> [2, 5]\n  split [8, 1]\n    split [8]\n    split [1]\n  merge -> [1, 8]\nmerge -> [1, 2, 5, 8]\n",
+          "output_explanation": [
+            {
+              "shows": "split [5, 2, 8, 1]",
+              "why": "The list is split at mid = len(a) // 2 into [5, 2] and [8, 1]."
+            },
+            {
+              "shows": "    split [5]",
+              "why": "A single item is already sorted, so splitting stops here. The indentation shows how deep the recursion is."
+            },
+            {
+              "shows": "  merge -> [2, 5]",
+              "why": "The single items 5 and 2 are merged into [2, 5]."
+            },
+            {
+              "shows": "merge -> [1, 2, 5, 8]",
+              "why": "The two sorted halves [2, 5] and [1, 8] are merged into the final sorted list."
+            }
+          ]
+        },
+        {
+          "title": "Comparisons: merge sort versus insertion sort",
+          "what_to_notice": "On a reversed list of 100 items, merge sort does a small fraction of the work.",
+          "code": "def insertion_comparisons(a):\n    a = a[:]\n    count = 0\n    for i in range(1, len(a)):\n        key, j = a[i], i - 1\n        while j >= 0:\n            count += 1\n            if a[j] > key:\n                a[j + 1] = a[j]\n                j -= 1\n            else:\n                break\n        a[j + 1] = key\n    return count\n\ndef merge_sort_count(a):\n    if len(a) <= 1:\n        return a, 0\n    mid = len(a) // 2\n    left, c1 = merge_sort_count(a[:mid])\n    right, c2 = merge_sort_count(a[mid:])\n    out, i, j, c = [], 0, 0, 0\n    while i < len(left) and j < len(right):\n        c += 1\n        if left[i] <= right[j]:\n            out.append(left[i]); i += 1\n        else:\n            out.append(right[j]); j += 1\n    return out + left[i:] + right[j:], c1 + c2 + c\n\ndata = list(range(100, 0, -1))\n_, merge_c = merge_sort_count(data)\nprint(\"Insertion sort comparisons:\", insertion_comparisons(data))\nprint(\"Merge sort comparisons:    \", merge_c)\n",
+          "expected_output": "Insertion sort comparisons: 4950\nMerge sort comparisons:     356\n",
+          "output_explanation": [
+            {
+              "shows": "Insertion sort comparisons: 4950",
+              "why": "On a reversed list of 100 items every pair is compared: 99 * 100 / 2 = 4950."
+            },
+            {
+              "shows": "Merge sort comparisons:     356",
+              "why": "Merge sort halves the list about 7 times (log2 of 100 is about 6.6), and each level makes up to 100 comparisons, so it needs far fewer: 356."
+            }
+          ]
+        }
+      ],
+      "complexity": [
+        {
+          "operation": "Time (best, average, worst)",
+          "time": "O(n log n)"
+        },
+        {
+          "operation": "Extra memory",
+          "time": "O(n)"
+        },
+        {
+          "operation": "Stable",
+          "time": "Yes"
+        }
+      ],
+      "key_takeaways": [
+        "Split, sort the halves, then merge.",
+        "It is fast on every input, not only lucky ones.",
+        "The price is extra memory for merging."
+      ],
+      "references": [
+        {
+          "title": "Introduction to Algorithms, 4th edition",
+          "author": "Cormen, Leiserson, Rivest, Stein",
+          "url": "https://mitpress.mit.edu/9780262367509/introduction-to-algorithms/",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "4th ed., §2.3, divide-and-conquer; merge sort."
+        },
+        {
+          "title": "Algorithms, 4th edition",
+          "author": "Sedgewick and Wayne",
+          "url": "https://algs4.cs.princeton.edu",
+          "source_type": "book",
+          "license": "All rights reserved (cited only, not copied)",
+          "location": "Sorting chapter, mergesort"
+        },
+        {
+          "title": "6.006 Introduction to Algorithms",
+          "author": "MIT OpenCourseWare",
+          "url": "https://ocw.mit.edu",
+          "source_type": "course",
+          "license": "Check OCW license on the course page",
+          "location": "Lecture on merge sort and recurrences"
+        },
+        {
+          "title": "Open Data Structures",
+          "author": "Pat Morin",
+          "url": "https://opendatastructures.org",
+          "source_type": "book",
+          "license": "Open license (check site for terms)",
+          "location": "Sorting algorithms chapter, merge sort"
+        }
+      ],
+      "status": "final"
+    }
+  ]
+}
