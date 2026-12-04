@@ -1,4 +1,5 @@
 # Algora
+https://algora.pythonanywhere.com/
 
 A 2D browser learning game with a Vite + TypeScript + Tailwind CSS v4 frontend and a Flask + SQLite backend. The existing walkable classroom remains the frontend home experience; the other screens are typed skeletons for parallel development.
 
